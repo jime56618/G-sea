@@ -1,17 +1,16 @@
 import { useRecordExport } from '../utils/useRecordExport';
 import RecordExportTools, { RecordPageCheckbox, RecordRowCheckbox } from './RecordExportTools';
-import React, { useState, useMemo, Fragment, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
-import { 
-  FiSearch, FiPlus, FiEdit2, FiTrash2, FiMoreVertical, 
-  FiDownload, FiFilter, FiChevronLeft, FiChevronRight, FiX, 
-  FiAlertTriangle, FiFileText, FiUser, FiDollarSign, FiCalendar,
-  FiEye, FiCopy, FiPrinter, FiArchive
+import TableRowActions from './TableRowActions';
+import {
+  FiSearch, FiPlus,
+  FiDownload, FiFilter, FiChevronLeft, FiChevronRight, FiX,
+  FiAlertTriangle, FiFileText, FiUser, FiDollarSign, FiCalendar
 } from 'react-icons/fi';
-import { Menu, Transition } from '@headlessui/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './css/SeguimientoCobranza.css';
 
@@ -66,7 +65,6 @@ const SeguimientoCobranza = () => {
   const dashboardSelection = location.state?.dashboardCreate ? location.state : null;
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
   const [hoverStatus, setHoverStatus] = useState(null);
-  const [menuOpen, setMenuOpen] = useState(null);
   const [registros, setRegistros] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -295,7 +293,7 @@ const SeguimientoCobranza = () => {
                     <th>Fecha Prog.</th>
                     <th>Monto</th>
                     <th>Estatus</th>
-                    <th>Acciones</th>
+                    <th className="crm-actions-header">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -375,76 +373,11 @@ const SeguimientoCobranza = () => {
                           </AnimatePresence>
                         </div>
                       </td>
-                      <td className="cobranza-cell-actions">
-                        <div className="cobranza-actions-group">
-                          <motion.button 
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.95 }}
-                            onClick={(e) => handleOpenEdit(e, reg)} 
-                            className="cobranza-action-btn cobranza-edit-btn"
-                            title="Editar"
-                          >
-                            <FiEdit2 />
-                          </motion.button>
-                          
-                          <motion.button 
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.95 }}
-                            onClick={(e) => handleOpenDelete(e, reg)} 
-                            className="cobranza-action-btn cobranza-delete-btn"
-                            title="Eliminar"
-                          >
-                            <FiTrash2 />
-                          </motion.button>
-
-                          {/* Menú de tres puntitos */}
-                          <Menu as="div" className="cobranza-menu">
-                            <Menu.Button as="div" className="cobranza-menu-button">
-                              <FiMoreVertical />
-                            </Menu.Button>
-                            
-                            <Transition
-                              as={Fragment}
-                              enter="cobranza-transition-enter"
-                              enterFrom="cobranza-transition-enter-from"
-                              enterTo="cobranza-transition-enter-to"
-                              leave="cobranza-transition-leave"
-                              leaveFrom="cobranza-transition-leave-from"
-                              leaveTo="cobranza-transition-leave-to"
-                            >
-                              <Menu.Items className="cobranza-menu-items">
-                                <Menu.Item>
-                                  {({ active }) => (
-                                    <button className={`cobranza-menu-item ${active ? 'cobranza-menu-item-active' : ''}`}>
-                                      <FiEye /> Ver detalles
-                                    </button>
-                                  )}
-                                </Menu.Item>
-                                <Menu.Item>
-                                  {({ active }) => (
-                                    <button className={`cobranza-menu-item ${active ? 'cobranza-menu-item-active' : ''}`}>
-                                      <FiCopy /> Duplicar
-                                    </button>
-                                  )}
-                                </Menu.Item>
-                                <Menu.Item>
-                                  {({ active }) => (
-                                    <button className={`cobranza-menu-item ${active ? 'cobranza-menu-item-active' : ''}`}>
-                                      <FiPrinter /> Imprimir
-                                    </button>
-                                  )}
-                                </Menu.Item>
-                                <Menu.Item>
-                                  {({ active }) => (
-                                    <button className={`cobranza-menu-item ${active ? 'cobranza-menu-item-active' : ''}`}>
-                                      <FiArchive /> Archivar
-                                    </button>
-                                  )}
-                                </Menu.Item>
-                              </Menu.Items>
-                            </Transition>
-                          </Menu>
-                        </div>
+                      <td className="cobranza-cell-actions crm-actions-cell">
+                        <TableRowActions
+                          onEdit={(e) => handleOpenEdit(e, reg)}
+                          onDelete={(e) => handleOpenDelete(e, reg)}
+                        />
                       </td>
                     </motion.tr>
                   ))}
@@ -529,22 +462,21 @@ const SeguimientoCobranza = () => {
             className="cobranza-modal-overlay cobranza-drawer-overlay"
           >
             <motion.div
-              initial={{ x: 56, opacity: 0.96 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: 56, opacity: 0.96 }}
-              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+              initial={{ opacity: 0, scale: 0.97, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 10 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="cobranza-modal-panel cobranza-modal-form cobranza-drawer-panel"
             >
               <div className="cobranza-modal-header">
-                
                 <h2 className="cobranza-modal-title">Editar cuota</h2>
-                <button onClick={() => setModalOpen(false)} className="cobranza-modal-close">
-                  <FiX />
+                <button type="button" onClick={() => setModalOpen(false)} className="cobranza-modal-close" aria-label="Cerrar">
+                  <FiX size={18} />
                 </button>
               </div>
 
               <form onSubmit={handleSave} className="cobranza-modal-form">
-                <div className="cobranza-form-grid">
+                <div className="cobranza-form-grid crm-modal-scroll">
                   <div className="cobranza-form-group cobranza-full-width">
                     <label>Cliente *</label>
                     <div className="cobranza-input-wrapper">

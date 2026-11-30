@@ -1,6 +1,6 @@
 import { useRecordExport } from '../utils/useRecordExport';
 import RecordExportTools, { RecordPageCheckbox, RecordRowCheckbox } from './RecordExportTools';
-import React, { useEffect, useState, useMemo, Fragment, useCallback } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   useReactTable,
   getCoreRowModel,
@@ -9,17 +9,18 @@ import {
   getSortedRowModel,
   flexRender,
 } from '@tanstack/react-table';
-import { Menu, Transition, Dialog } from '@headlessui/react';
+import { Dialog } from '@headlessui/react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Search, UserPlus, MoreVertical, Edit2, Trash2, 
-  ChevronLeft, ChevronRight, X, AlertTriangle, Mail, 
+import {
+  Search, UserPlus,
+  ChevronLeft, ChevronRight, X, AlertTriangle, Mail,
   Phone, MapPin, Building, User, Users, CheckCircle2, XCircle,
   Filter, Calendar, ArrowUpDown, ChevronDown
 } from 'lucide-react';
 
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
+import TableRowActions from './TableRowActions';
 import './css/Agentes.css';
 import { apiFetch, ApiError } from '../utils/apiClient';
 import { getActiveWorkspaceId } from '../utils/workspaceStorage';
@@ -306,33 +307,13 @@ export default function SeccionAgentes() {
     },
     {
       id: 'actions',
-      header: '',
+      header: 'Acciones',
+      enableSorting: false,
       cell: info => (
-        <Menu as="div" className="agents-actions-menu">
-          <Menu.Button as="div" className="agents-actions-button">
-            < MoreVertical size={18} />
-          </Menu.Button>
-          <Transition as={Fragment} enter="transition duration-100 ease-out" enterFrom="transform scale-95 opacity-0" enterTo="transform scale-100 opacity-100" leave="transition duration-75 ease-in" leaveFrom="transform scale-100 opacity-100" leaveTo="transform scale-95 opacity-0">
-            <Menu.Items className="agents-menu-items">
-              <div className="p-1">
-                <Menu.Item>
-                  {({ active }) => (
-                    <button onClick={() => openEditModal(info.row.original)} className={`agents-menu-item ${active ? 'agents-menu-item-active' : ''}`}>
-                      <Edit2 size={16} className="mr-2" /> Editar
-                    </button>
-                  )}
-                </Menu.Item>
-                <Menu.Item>
-                  {({ active }) => (
-                    <button onClick={() => setAgentToDelete(info.row.original)} className={`agents-menu-item ${active ? 'agents-menu-item-delete-active' : 'agents-menu-item-delete'}`}>
-                      <Trash2 size={16} className="mr-2" /> Eliminar
-                    </button>
-                  )}
-                </Menu.Item>
-              </div>
-            </Menu.Items>
-          </Transition>
-        </Menu>
+        <TableRowActions
+          onEdit={() => openEditModal(info.row.original)}
+          onDelete={() => setAgentToDelete(info.row.original)}
+        />
       ),
     },
   ], []);
@@ -482,7 +463,7 @@ export default function SeccionAgentes() {
                     <tr key={hg.id}>
 
                       {hg.headers.map(header => (
-                        <th key={header.id} style={header.column.id === "nombreCompleto" ? { position: "relative" } : undefined} className="agents-table-head" onClick={header.column.getToggleSortingHandler()}>
+                        <th key={header.id} style={header.column.id === "nombreCompleto" ? { position: "relative" } : undefined} className={`agents-table-head${header.column.id === 'actions' ? ' crm-actions-header' : ''}`} onClick={header.column.getToggleSortingHandler()}>
                           {header.column.id === "nombreCompleto" && <RecordPageCheckbox controller={exportController} />}
                           <div className="agents-table-head-content">
                             {flexRender(header.column.columnDef.header, header.getContext())}
@@ -501,7 +482,7 @@ export default function SeccionAgentes() {
                       <tr key={row.id} className="agents-table-row">
 
                         {row.getVisibleCells().map(cell => (
-                          <td key={cell.id} style={cell.column.id === "nombreCompleto" ? { position: "relative" } : undefined} className="agents-table-cell">
+                          <td key={cell.id} style={cell.column.id === "nombreCompleto" ? { position: "relative" } : undefined} className={`agents-table-cell${cell.column.id === 'actions' ? ' crm-actions-cell' : ''}`}>
                             {cell.column.id === "nombreCompleto" && <RecordRowCheckbox controller={exportController} id={row.original.id} />}
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </td>
@@ -604,47 +585,59 @@ export default function SeccionAgentes() {
             <div className="agents-modal-container agents-drawer-container">
               <Dialog.Panel
                 as={motion.div}
-                initial={{ x: 56, opacity: 0.96 }}
-                animate={{ x: 0, opacity: 1 }}
-                exit={{ x: 56, opacity: 0.96 }}
-                transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                initial={{ opacity: 0, scale: 0.97, y: 10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.97, y: 10 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                 className="agents-modal-panel agents-drawer-panel"
               >
                 <div className="agents-modal-header">
                   <h2 className="agents-modal-title">{agentToEdit ? 'Editar Agente' : 'Agregar Nuevo Agente'}</h2>
-                  <button onClick={() => {setAgentToEdit(null); setIsAddModalOpen(false);}} className="agents-modal-close">
-                    <X size={20}/>
+                  <button type="button" onClick={() => {setAgentToEdit(null); setIsAddModalOpen(false);}} className="agents-modal-close" aria-label="Cerrar">
+                    <X size={18}/>
                   </button>
                 </div>
                 {apiError && <p className="agents-empty-subtext">{apiError}</p>}
-                <div className="agents-modal-form">
-                  <ModalInput label="Cédula" icon={<User size={16}/>} value={formData.cedula} onChange={(e) => setFormData({ ...formData, cedula: e.target.value })} />
-                  <ModalInput label="Nombre" icon={<User size={16}/>} value={formData.nombre} onChange={(e) => setFormData({ ...formData, nombre: e.target.value })} />
-                  <ModalInput label="Apellido" icon={<User size={16}/>} value={formData.apellido} onChange={(e) => setFormData({ ...formData, apellido: e.target.value })} />
-                  <ModalInput label="Email" icon={<Mail size={16}/>} value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
-                  <ModalInput label="Teléfono" icon={<Phone size={16}/>} value={formData.telefono} onChange={(e) => setFormData({ ...formData, telefono: e.target.value })} />
-                  <ModalInput label="Ciudad" icon={<MapPin size={16}/>} value={formData.ciudad} onChange={(e) => setFormData({ ...formData, ciudad: e.target.value })} />
-                  <ModalInput label="Estado" icon={<MapPin size={16}/>} value={formData.estado} onChange={(e) => setFormData({ ...formData, estado: e.target.value })} />
-                  <ModalInput label="CURP" icon={<User size={16}/>} value={formData.curp} onChange={(e) => setFormData({ ...formData, curp: e.target.value })} />
-                  <ModalInput label="RFC" icon={<User size={16}/>} value={formData.rfc} onChange={(e) => setFormData({ ...formData, rfc: e.target.value })} />
-                  <div className="agents-modal-input-group agents-full-width">
-                    <label className="agents-modal-input-label agents-status-label">Status</label>
-                    <div className="agents-modal-input-wrapper">
-                      <span className="agents-modal-input-icon"><Filter size={16} /></span>
-                      <select className="agents-modal-input-field" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })}>
-                        <option value="activo">activo</option>
-                        <option value="inactivo">inactivo</option>
-                      </select>
+                <div className="agents-modal-form crm-modal-scroll">
+                  <section className="crm-modal-section">
+                    <div className="crm-modal-section-head">
+                      <User size={16} />
+                      <span>Información del agente</span>
                     </div>
-                  </div>
-                  <div className="agents-full-width">
-                    <p className="agents-modal-input-label">Claves por aseguradora</p>
+                    <div className="agents-grid-3">
+                      <ModalInput label="Cédula" icon={<User size={15}/>} value={formData.cedula} onChange={(e) => setFormData({ ...formData, cedula: e.target.value })} />
+                      <ModalInput label="Nombre" icon={<User size={15}/>} value={formData.nombre} onChange={(e) => setFormData({ ...formData, nombre: e.target.value })} />
+                      <ModalInput label="Apellido" icon={<User size={15}/>} value={formData.apellido} onChange={(e) => setFormData({ ...formData, apellido: e.target.value })} />
+                      <ModalInput label="Email" icon={<Mail size={15}/>} value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
+                      <ModalInput label="Teléfono" icon={<Phone size={15}/>} value={formData.telefono} onChange={(e) => setFormData({ ...formData, telefono: e.target.value })} />
+                      <ModalInput label="Ciudad" icon={<MapPin size={15}/>} value={formData.ciudad} onChange={(e) => setFormData({ ...formData, ciudad: e.target.value })} />
+                      <ModalInput label="Estado" icon={<MapPin size={15}/>} value={formData.estado} onChange={(e) => setFormData({ ...formData, estado: e.target.value })} />
+                      <ModalInput label="CURP" icon={<User size={15}/>} value={formData.curp} onChange={(e) => setFormData({ ...formData, curp: e.target.value })} />
+                      <ModalInput label="RFC" icon={<User size={15}/>} value={formData.rfc} onChange={(e) => setFormData({ ...formData, rfc: e.target.value })} />
+                      <div className="agents-modal-input-group">
+                        <label className="agents-modal-input-label">Status</label>
+                        <div className="agents-modal-input-wrapper">
+                          <span className="agents-modal-input-icon"><Filter size={15} /></span>
+                          <select className="agents-modal-input-field" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })}>
+                            <option value="activo">activo</option>
+                            <option value="inactivo">inactivo</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="crm-modal-section">
+                    <div className="crm-modal-section-head">
+                      <Building size={16} />
+                      <span>Claves por aseguradora</span>
+                    </div>
                     {formData.claves.map((clave, idx) => (
-                      <div key={idx} className="agents-modal-form">
+                      <div key={idx} className="agents-clave-card">
                         <div className="agents-modal-input-group">
                           <label className="agents-modal-input-label">Aseguradora</label>
                           <div className="agents-modal-input-wrapper">
-                            <span className="agents-modal-input-icon"><Building size={16} /></span>
+                            <span className="agents-modal-input-icon"><Building size={15} /></span>
                             <select
                               className="agents-modal-input-field"
                               value={clave.aseguradora_id}
@@ -663,7 +656,7 @@ export default function SeccionAgentes() {
                         </div>
                         <ModalInput
                           label="Clave agente"
-                          icon={<User size={16} />}
+                          icon={<User size={15} />}
                           value={clave.clave_agente}
                           onChange={(e) => {
                             const next = [...formData.claves];
@@ -673,17 +666,19 @@ export default function SeccionAgentes() {
                         />
                       </div>
                     ))}
-                    <button
-                      type="button"
-                      className="agents-modal-cancel"
-                      onClick={() => setFormData({
-                        ...formData,
-                        claves: [...formData.claves, { aseguradora_id: '', clave_agente: '' }],
-                      })}
-                    >
-                      + Agregar clave
-                    </button>
-                  </div>
+                    <div>
+                      <button
+                        type="button"
+                        className="agents-add-clave-btn"
+                        onClick={() => setFormData({
+                          ...formData,
+                          claves: [...formData.claves, { aseguradora_id: '', clave_agente: '' }],
+                        })}
+                      >
+                        + Agregar clave
+                      </button>
+                    </div>
+                  </section>
                 </div>
                 <div className="agents-modal-actions">
                   <button onClick={() => {setAgentToEdit(null); setIsAddModalOpen(false);}} className="agents-modal-cancel">

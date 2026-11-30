@@ -598,9 +598,9 @@
 .gsea-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(11, 27, 61, 0.6);
-  backdrop-filter: blur(4px);
-  z-index: 9999;
+  background: var(--crm-modal-backdrop, rgba(15, 23, 42, 0.48));
+  backdrop-filter: blur(3px);
+  z-index: 10000;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -609,29 +609,32 @@
 
 .gsea-modal-card {
   background: #ffffff;
-  border-radius: 20px;
+  border-radius: var(--crm-modal-radius, 16px);
+  border: 1px solid var(--crm-modal-border, #e5eaf1);
   width: 100%;
-  max-width: 580px;
-  max-height: 90vh;
-  overflow-y: auto;
-  box-shadow: 0 20px 50px rgba(11, 27, 61, 0.25);
+  max-width: 600px;
+  max-height: 90dvh;
+  overflow: hidden;
+  box-shadow: var(--crm-modal-shadow, 0 24px 60px -12px rgba(15, 23, 42, 0.25));
   display: flex;
   flex-direction: column;
 }
 
 .gsea-modal-header {
-  padding: 22px 26px 18px;
-  border-bottom: 1px solid #e2e8f0;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--crm-modal-section-border, #e8edf4);
+  background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .gsea-modal-title {
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   font-weight: 800;
-  color: #0b1b3d;
+  color: var(--crm-modal-title, #0b1b3d);
   margin: 0;
 }
 
@@ -640,11 +643,13 @@
   border: none;
   color: #64748b;
   cursor: pointer;
-  padding: 6px;
+  width: 34px;
+  height: 34px;
   border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .gsea-modal-close-btn:hover {
@@ -653,10 +658,34 @@
 }
 
 .gsea-modal-body {
-  padding: 22px 26px;
+  padding: 20px 24px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.gsea-modal-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.gsea-modal-body::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 6px 0;
+}
+
+.gsea-modal-body::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+.gsea-modal-body::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 /* Plan Change Comparison Banner */
@@ -785,8 +814,10 @@
 }
 
 .gsea-modal-footer {
-  padding: 18px 26px 22px;
-  border-top: 1px solid #e2e8f0;
+  padding: 14px 24px;
+  border-top: 1px solid var(--crm-modal-section-border, #e8edf4);
+  background: #ffffff;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;

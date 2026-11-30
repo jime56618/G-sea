@@ -1009,15 +1009,15 @@ return (
       <motion.div
         className="gsea-task-drawer"
         onClick={(e) => e.stopPropagation()}
-        initial={{ x: "100%" }}
-        animate={{ x: 0 }}
-        exit={{ x: "100%" }}
-        transition={{ type: "spring", damping: 28, stiffness: 260 }}
+        initial={{ opacity: 0, scale: 0.97, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97, y: 10 }}
+        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       >
         <div className="gsea-task-drawer-header">
           <h2>Agregar tarea</h2>
-          <button onClick={() => setCreateModal(false)}>
-            <X size={22} />
+          <button type="button" onClick={() => setCreateModal(false)} aria-label="Cerrar">
+            <X size={18} />
           </button>
         </div>
 
@@ -1026,7 +1026,7 @@ return (
           <button>Recordatorios</button>
         </div>
 
-        <div className="gsea-task-body">
+        <div className="gsea-task-body crm-modal-scroll">
           
 
           <div className="gsea-task-row">
@@ -1158,8 +1158,8 @@ return (
         <div className="gsea-meeting-left">
           <div className="gsea-task-drawer-header">
             <h2>Programar Reunión</h2>
-            <button onClick={() => setCreateModal(false)}>
-              <X size={22} />
+            <button type="button" onClick={() => setCreateModal(false)} aria-label="Cerrar">
+              <X size={18} />
             </button>
           </div>
 
@@ -1167,7 +1167,7 @@ return (
             <button className="active">Configuración</button>
           </div>
 
-          <div className="gsea-task-body">
+          <div className="gsea-task-body crm-modal-scroll">
             <div className="gsea-meeting-row-2">
               <div className="gsea-task-row single">
                 <label>Título</label>

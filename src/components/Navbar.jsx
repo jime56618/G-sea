@@ -202,29 +202,38 @@ export default function UserNavbar() {
       {/* MODAL EDIT */}
       <AnimatePresence>
         {isEditModalOpen && (
-          <div className="fixed inset-0 flex items-center justify-center z-50">
+          <div className="fixed inset-0 flex items-center justify-center p-5 z-[10000]">
 
-            <div className="absolute inset-0 bg-black/40"
+            <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[3px]"
               onClick={() => setIsEditModalOpen(false)} />
 
             <motion.div
-              initial={{ scale: 0.9 }}
-              animate={{ scale: 1 }}
-              className="bg-white p-6 rounded-2xl w-96 z-50"
+              initial={{ opacity: 0, scale: 0.97, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 10 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="relative bg-white rounded-2xl border border-[#e5eaf1] w-full max-w-md z-50 overflow-hidden shadow-2xl"
             >
-              <div className="flex justify-between mb-4">
-                <h2 className="font-bold">Editar perfil</h2>
-                <button onClick={() => setIsEditModalOpen(false)}><X /></button>
+              <div className="flex items-center justify-between px-6 py-4 border-b border-[#e8edf4]">
+                <h2 className="text-lg font-extrabold text-[#0b1b3d]">Editar perfil</h2>
+                <button
+                  type="button"
+                  onClick={() => setIsEditModalOpen(false)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-[#0b1b3d] transition"
+                  aria-label="Cerrar"
+                >
+                  <X size={18} />
+                </button>
               </div>
 
               {/* AVATAR */}
-              <div className="flex flex-col items-center gap-4">
+              <div className="flex flex-col items-center gap-4 px-6 py-5 bg-[#fafbfd]">
 
                 <div className="relative">
                   <img src={avatarSrc}
-                    className="w-24 h-24 rounded-full object-cover" />
+                    className="w-24 h-24 rounded-full object-cover border border-slate-200" />
 
-                  <label className="absolute bottom-0 right-0 bg-blue-600 p-2 rounded-full cursor-pointer">
+                  <label className="absolute bottom-0 right-0 bg-[#1e488f] p-2 rounded-full cursor-pointer shadow">
                     <Camera size={14} color="white" />
                     <input type="file" className="hidden"
                       onChange={handleImageChange} />
@@ -232,17 +241,31 @@ export default function UserNavbar() {
                 </div>
 
                 {/* NAME */}
-                <input
-                  value={userData.name}
-                  onChange={(e) => setUserData({ ...userData, name: e.target.value })}
-                  className="w-full border p-2 rounded"
-                />
+                <div className="w-full flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-slate-700">Nombre</label>
+                  <input
+                    value={userData.name}
+                    onChange={(e) => setUserData({ ...userData, name: e.target.value })}
+                    className="w-full h-[42px] border border-[#d5dde8] bg-white px-3.5 rounded-lg text-sm text-[#0b1b3d] focus:outline-none focus:border-[#1e488f]"
+                  />
+                </div>
+              </div>
 
-                <button onClick={handleSave}
-                  className="w-full bg-blue-600 text-white p-3 rounded">
+              <div className="flex items-center justify-end gap-3 px-6 py-3.5 border-t border-[#e8edf4] bg-white">
+                <button
+                  type="button"
+                  onClick={() => setIsEditModalOpen(false)}
+                  className="px-4 h-[42px] rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 transition"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className="px-5 h-[42px] rounded-lg text-sm font-bold bg-[#00e676] hover:bg-[#00d16a] text-[#0b1b3d] transition"
+                >
                   Guardar
                 </button>
-
               </div>
             </motion.div>
           </div>

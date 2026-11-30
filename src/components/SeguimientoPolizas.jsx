@@ -4,13 +4,11 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion'; // eslint-disable-line no-unused-vars
-import { createPortal } from 'react-dom';
 import { apiFetch } from '../utils/apiClient';
+import TableRowActions from './TableRowActions';
 import {
   Plus,
   FileText,
-  Edit2,
-  Trash2,
   Search,
   UploadCloud,
   X,
@@ -18,12 +16,13 @@ import {
   ChevronRight,
   AlertCircle,
   Filter,
-  MoreVertical,
-  Eye,
-  Download,
-  Copy,
   Sparkles,
   Loader2,
+  Users,
+  Coins,
+  Phone,
+  Info,
+  Save,
 } from 'lucide-react';
 
 import Sidebar from '../components/Sidebar';
@@ -92,11 +91,6 @@ function computeEstatus(inicioStr, finStr) {
   if (now >= inicio && now <= fin) return 'Vigente';
   return 'No Vigente';
 }
-
-const MENU_W = 180;
-const MENU_H = 140;
-const MENU_GAP = 8;
-const SAFE_PADDING = 12;
 
 const emptyForm = () => ({
   contratante_id: '',
@@ -460,10 +454,6 @@ const SeguimientoPolizas = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(5);
 
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
-  const [activeMenuId, setActiveMenuId] = useState(null);
-  const menuRef = useRef(null);
-
   const cachedCatalogos = useMemo(() => readModuleCache(CATALOGOS_CACHE_KEY), []);
   const [catalogos, setCatalogos] = useState(
     () =>
@@ -577,16 +567,6 @@ const SeguimientoPolizas = () => {
     loadCatalogos().catch(() => {});
   }, [modalType, selectedPoliza?.id, catalogosReady, catalogos.contratantes?.length, loadCatalogos]);
 
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setActiveMenuId(null);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
   const filteredPolizas = useMemo(() => {
     return polizas.filter((p) => {
       const matchesSearch =
@@ -630,16 +610,6 @@ const SeguimientoPolizas = () => {
         };
   };
 
-  const handleMenuClick = (e, polizaId) => {
-    e.stopPropagation();
-    const rect = e.currentTarget.getBoundingClientRect();
-    setMenuPosition({
-      top: rect.bottom + MENU_GAP,
-      left: rect.right - MENU_W,
-    });
-    setActiveMenuId((prev) => (prev === polizaId ? null : polizaId));
-  };
-
   const showSuccess = (message) => {
     setSuccessMsg(message);
     window.clearTimeout(showSuccess._t);
@@ -660,7 +630,6 @@ const SeguimientoPolizas = () => {
       });
       setModalType(null);
       setSelectedPoliza(null);
-      setActiveMenuId(null);
       await loadPolizas();
       showSuccess('Póliza eliminada correctamente.');
     } catch (e) {
@@ -768,7 +737,7 @@ const SeguimientoPolizas = () => {
                     <th className="text-center">Archivo</th>
                     <th>Vigencia (fin)</th>
                     <th>Estatus</th>
-                    <th className="text-center">Acciones</th>
+                    <th className="text-center crm-actions-header">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -814,39 +783,17 @@ const SeguimientoPolizas = () => {
                             <span className="polizas-status-label">{statusConfig.label}</span>
                           </div>
                         </td>
-                        <td className="polizas-cell polizas-cell-actions">
-                          <div className="polizas-actions">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedPoliza(poliza);
-                                setModalType('edit');
-                              }}
-                              className="polizas-action polizas-action-edit"
-                              title="Editar"
-                            >
-                              <Edit2 size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedPoliza(poliza);
-                                setModalType('delete');
-                              }}
-                              className="polizas-action polizas-action-delete"
-                              title="Eliminar"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="polizas-menu-button"
-                              onClick={(e) => handleMenuClick(e, poliza.id)}
-                              title="Más opciones"
-                            >
-                              <MoreVertical size={14} />
-                            </button>
-                          </div>
+                        <td className="polizas-cell polizas-cell-actions crm-actions-cell">
+                          <TableRowActions
+                            onEdit={() => {
+                              setSelectedPoliza(poliza);
+                              setModalType('edit');
+                            }}
+                            onDelete={() => {
+                              setSelectedPoliza(poliza);
+                              setModalType('delete');
+                            }}
+                          />
                         </td>
                       </tr>
                     );
@@ -920,17 +867,6 @@ const SeguimientoPolizas = () => {
         </main>
       </div>
 
-      {activeMenuId &&
-        createPortal(
-          <FloatingMenu
-            refEl={menuRef}
-            top={menuPosition.top}
-            left={menuPosition.left}
-            onClose={() => setActiveMenuId(null)}
-          />,
-          document.body
-        )}
-
       {modalType && (
         <ModalManager
           renovacionDisponible={renovacionDisponible}
@@ -961,39 +897,6 @@ const SeguimientoPolizas = () => {
           onDeleteConfirm={handleDeleteConfirm}
         />
       )}
-    </div>
-  );
-};
-
-const FloatingMenu = ({ refEl, top, left, onClose }) => {
-  const maxLeft = window.innerWidth - MENU_W - SAFE_PADDING;
-  const maxTop = window.innerHeight - MENU_H - SAFE_PADDING;
-  const safeLeft = Math.max(SAFE_PADDING, Math.min(left, maxLeft));
-  const safeTop = Math.max(SAFE_PADDING, Math.min(top, maxTop));
-
-  return (
-    <div
-      ref={refEl}
-      className="polizas-floating-menu polizas-floating-menu-portal"
-      style={{
-        position: 'fixed',
-        top: safeTop,
-        left: safeLeft,
-        zIndex: 99999,
-      }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="polizas-floating-menu-items">
-        <button type="button" className="polizas-floating-menu-item" onClick={onClose}>
-          <Eye size={14} /> Ver detalles
-        </button>
-        <button type="button" className="polizas-floating-menu-item" onClick={onClose}>
-          <Download size={14} /> Descargar
-        </button>
-        <button type="button" className="polizas-floating-menu-item" onClick={onClose}>
-          <Copy size={14} /> Duplicar
-        </button>
-      </div>
     </div>
   );
 };
@@ -1609,18 +1512,18 @@ const ModalManager = ({
       className={`polizas-modal-overlay ${isDrawer ? 'polizas-drawer-overlay' : ''}`}
     >
       <motion.div
-        initial={isDrawer ? { x: 56, opacity: 0.96 } : false}
-        animate={isDrawer ? { x: 0, opacity: 1 } : undefined}
-        exit={isDrawer ? { x: 56, opacity: 0.96 } : undefined}
-        transition={isDrawer ? { duration: 0.34, ease: [0.22, 1, 0.36, 1] } : undefined}
+        initial={isDrawer ? { opacity: 0, scale: 0.97, y: 10 } : false}
+        animate={isDrawer ? { opacity: 1, scale: 1, y: 0 } : undefined}
+        exit={isDrawer ? { opacity: 0, scale: 0.97, y: 10 } : undefined}
+        transition={isDrawer ? { duration: 0.2, ease: [0.16, 1, 0.3, 1] } : undefined}
         className={`polizas-modal ${type === 'delete' ? 'polizas-modal-delete' : ''} ${
           isDrawer ? 'polizas-drawer-panel' : ''
         }`}
       >
         <div className="polizas-modal-header">
           <h3 className="polizas-modal-title">{getModalTitle()}</h3>
-          <button type="button" onClick={onClose} className="polizas-modal-close">
-            <X size={20} />
+          <button type="button" onClick={onClose} className="polizas-modal-close" aria-label="Cerrar">
+            <X size={18} />
           </button>
         </div>
 
@@ -1713,550 +1616,620 @@ const ModalManager = ({
             )
           ) : (
             <form onSubmit={handleSubmit} className="polizas-form">
-              <div className="polizas-ai-toolbar">
-                <button
-                  type="button"
-                  className="polizas-ai-btn-trigger"
-                  disabled={analyzingAi}
-                  onClick={() => drawerFileInputRef.current?.click()}
-                  title="Sube una carátula en PDF para autocompletar este formulario mediante Gemini"
-                >
-                  {analyzingAi ? (
-                    <>
-                      <Loader2 size={16} className="polizas-ai-spinner" />
-                      <span>Analizando póliza con inteligencia artificial…</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles size={16} className="polizas-ai-icon-sparkle" />
-                      <span>Autocompletar con IA desde PDF</span>
-                    </>
-                  )}
-                </button>
-                <input
-                  type="file"
-                  ref={drawerFileInputRef}
-                  accept=".pdf"
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleDrawerAiFile(f);
-                    e.target.value = '';
-                  }}
-                />
-                <span className="polizas-ai-toolbar-hint">
-                  Extrae vigencias, primas, coberturas y bien asegurado con Google Gemini
-                </span>
-              </div>
-
-              {drawerAiError && (
-                <div className="polizas-ai-alert-error" role="alert">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <AlertCircle size={18} />
-                    <span>{drawerAiError}</span>
-                  </div>
+              <div className="polizas-form-scroll crm-modal-scroll">
+                <div className="polizas-ai-toolbar">
                   <button
                     type="button"
-                    className="polizas-ai-alert-close"
-                    onClick={() => setDrawerAiError('')}
-                    aria-label="Cerrar error"
+                    className="polizas-ai-btn-trigger"
+                    disabled={analyzingAi}
+                    onClick={() => drawerFileInputRef.current?.click()}
+                    title="Sube una carátula en PDF para autocompletar este formulario mediante Gemini"
                   >
-                    <X size={14} />
+                    {analyzingAi ? (
+                      <>
+                        <Loader2 size={16} className="polizas-ai-spinner" />
+                        <span>Analizando póliza con inteligencia artificial…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles size={15} className="polizas-ai-icon-sparkle" />
+                        <span>Autocompletar con IA desde PDF</span>
+                      </>
+                    )}
                   </button>
+                  <input
+                    type="file"
+                    ref={drawerFileInputRef}
+                    accept=".pdf"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleDrawerAiFile(f);
+                      e.target.value = '';
+                    }}
+                  />
+                  <span className="polizas-ai-divider" aria-hidden="true" />
+                  <span className="polizas-ai-toolbar-hint">
+                    Extrae vigencias, primas, coberturas y bien asegurado con Google Gemini
+                  </span>
+                  <span
+                    className="polizas-ai-info-icon"
+                    title="Sube la carátula en PDF (máximo 10 MB con texto seleccionable) para prellenar la póliza."
+                  >
+                    <Info size={16} />
+                  </span>
                 </div>
-              )}
 
-              {aiWarnings.length > 0 && (
-                <div className="polizas-ai-banner" role="status">
-                  <div className="polizas-ai-banner-header">
-                    <div className="polizas-ai-banner-title">
-                      <Sparkles size={18} className="polizas-ai-icon-sparkle" />
-                      <strong>Información autocompletada con IA (Google Gemini)</strong>
+                {drawerAiError && (
+                  <div className="polizas-ai-alert-error" role="alert">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <AlertCircle size={18} />
+                      <span>{drawerAiError}</span>
                     </div>
                     <button
                       type="button"
                       className="polizas-ai-alert-close"
-                      onClick={() => setAiWarnings([])}
-                      aria-label="Descartar avisos"
-                      title="Descartar aviso"
+                      onClick={() => setDrawerAiError('')}
+                      aria-label="Cerrar error"
                     >
-                      <X size={16} />
+                      <X size={14} />
                     </button>
                   </div>
-                  <p className="polizas-ai-banner-sub">
-                    Revisa y ajusta los campos autocompletados antes de guardar. Se detectaron los siguientes puntos para atención manual:
-                  </p>
-                  <ul className="polizas-ai-warning-list">
-                    {aiWarnings.map((w, idx) => {
-                      const lower = w.toLowerCase();
-                      const isContratante = lower.includes('contratante');
-                      const isAgente = lower.includes('agente');
-                      const isAseguradora = lower.includes('aseguradora');
-                      const isRamo = lower.includes('ramo') && !lower.includes('subramo');
-                      const isSubramo = lower.includes('subramo');
+                )}
 
-                      return (
-                        <li key={idx} className="polizas-ai-warning-item">
-                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, width: '100%' }}>
-                            <AlertCircle size={14} className="polizas-ai-warning-icon" />
-                            <div style={{ flex: 1 }}>
-                              <span>{w}</span>
-                              {(isContratante || isAgente || isAseguradora || isRamo || isSubramo) && (
-                                <div className="polizas-ai-warning-actions">
-                                  {isContratante && (
-                                    <>
+                {aiWarnings.length > 0 && (
+                  <div className="polizas-ai-banner" role="status">
+                    <div className="polizas-ai-banner-header">
+                      <div className="polizas-ai-banner-title">
+                        <Sparkles size={18} className="polizas-ai-icon-sparkle" />
+                        <strong>Información autocompletada con IA (Google Gemini)</strong>
+                      </div>
+                      <button
+                        type="button"
+                        className="polizas-ai-alert-close"
+                        onClick={() => setAiWarnings([])}
+                        aria-label="Descartar avisos"
+                        title="Descartar aviso"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                    <p className="polizas-ai-banner-sub">
+                      Revisa y ajusta los campos autocompletados antes de guardar. Se detectaron los siguientes puntos para atención manual:
+                    </p>
+                    <ul className="polizas-ai-warning-list">
+                      {aiWarnings.map((w, idx) => {
+                        const lower = w.toLowerCase();
+                        const isContratante = lower.includes('contratante');
+                        const isAgente = lower.includes('agente');
+                        const isAseguradora = lower.includes('aseguradora');
+                        const isRamo = lower.includes('ramo') && !lower.includes('subramo');
+                        const isSubramo = lower.includes('subramo');
+
+                        return (
+                          <li key={idx} className="polizas-ai-warning-item">
+                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, width: '100%' }}>
+                              <AlertCircle size={14} className="polizas-ai-warning-icon" />
+                              <div style={{ flex: 1 }}>
+                                <span>{w}</span>
+                                {(isContratante || isAgente || isAseguradora || isRamo || isSubramo) && (
+                                  <div className="polizas-ai-warning-actions">
+                                    {isContratante && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="polizas-ai-warning-btn"
+                                          onClick={() => handleOpenQuickCatalog('contratante', 'search')}
+                                        >
+                                          <Search size={11} /> Buscar existente
+                                        </button>
+                                        {can('contratantes.manage') && (
+                                          <button
+                                            type="button"
+                                            className="polizas-ai-warning-btn is-primary"
+                                            onClick={handleRegisterContratanteFromAi}
+                                            title="Crea el contratante con los datos del PDF y lo selecciona"
+                                          >
+                                            <Plus size={11} /> Registrar con datos del PDF
+                                          </button>
+                                        )}
+                                      </>
+                                    )}
+                                    {isAgente && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="polizas-ai-warning-btn"
+                                          onClick={() => handleOpenQuickCatalog('agente', 'search')}
+                                        >
+                                          <Search size={11} /> Buscar existente
+                                        </button>
+                                        {can('agentes.manage') && (
+                                          <button
+                                            type="button"
+                                            className="polizas-ai-warning-btn is-primary"
+                                            onClick={() => handleOpenQuickCatalog('agente', 'create', aiDetectedData?.agente)}
+                                          >
+                                            <Plus size={11} /> Registrar nuevo
+                                          </button>
+                                        )}
+                                      </>
+                                    )}
+                                    {isAseguradora && (
                                       <button
                                         type="button"
                                         className="polizas-ai-warning-btn"
-                                        onClick={() => handleOpenQuickCatalog('contratante', 'search')}
+                                        onClick={() => handleOpenQuickCatalog('aseguradora', 'search')}
                                       >
-                                        <Search size={11} /> Buscar existente
+                                        <Search size={11} /> Buscar aseguradora en catálogo
                                       </button>
-                                      {can('contratantes.manage') && (
-                                        <button
-                                          type="button"
-                                          className="polizas-ai-warning-btn is-primary"
-                                          onClick={handleRegisterContratanteFromAi}
-                                          title="Crea el contratante con los datos del PDF y lo selecciona"
-                                        >
-                                          <Plus size={11} /> Registrar con datos del PDF
-                                        </button>
-                                      )}
-                                    </>
-                                  )}
-                                  {isAgente && (
-                                    <>
+                                    )}
+                                    {isRamo && (
                                       <button
                                         type="button"
                                         className="polizas-ai-warning-btn"
-                                        onClick={() => handleOpenQuickCatalog('agente', 'search')}
+                                        onClick={() => handleOpenQuickCatalog('ramo', 'search')}
                                       >
-                                        <Search size={11} /> Buscar existente
+                                        <Search size={11} /> Buscar ramo en catálogo
                                       </button>
-                                      {can('agentes.manage') && (
-                                        <button
-                                          type="button"
-                                          className="polizas-ai-warning-btn is-primary"
-                                          onClick={() => handleOpenQuickCatalog('agente', 'create', aiDetectedData?.agente)}
-                                        >
-                                          <Plus size={11} /> Registrar nuevo
-                                        </button>
-                                      )}
-                                    </>
-                                  )}
-                                  {isAseguradora && (
-                                    <button
-                                      type="button"
-                                      className="polizas-ai-warning-btn"
-                                      onClick={() => handleOpenQuickCatalog('aseguradora', 'search')}
-                                    >
-                                      <Search size={11} /> Buscar aseguradora en catálogo
-                                    </button>
-                                  )}
-                                  {isRamo && (
-                                    <button
-                                      type="button"
-                                      className="polizas-ai-warning-btn"
-                                      onClick={() => handleOpenQuickCatalog('ramo', 'search')}
-                                    >
-                                      <Search size={11} /> Buscar ramo en catálogo
-                                    </button>
-                                  )}
-                                  {isSubramo && (
-                                    <button
-                                      type="button"
-                                      className="polizas-ai-warning-btn"
-                                      onClick={() => handleOpenQuickCatalog('subramo', 'search')}
-                                    >
-                                      <Search size={11} /> Buscar subramo en catálogo
-                                    </button>
-                                  )}
-                                </div>
-                              )}
+                                    )}
+                                    {isSubramo && (
+                                      <button
+                                        type="button"
+                                        className="polizas-ai-warning-btn"
+                                        onClick={() => handleOpenQuickCatalog('subramo', 'search')}
+                                      >
+                                        <Search size={11} /> Buscar subramo en catálogo
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+
+                {err && <p className="gsea-auth-error">{err}</p>}
+
+                {/* Bloque 1: Información de la póliza */}
+                <section className="crm-modal-section">
+                  <div className="crm-modal-section-head">
+                    <FileText size={16} />
+                    <span>Información de la póliza</span>
+                  </div>
+
+                  <div className={type === 'add' ? 'polizas-grid-2' : ''}>
+                    {type === 'add' && (
+                      <div className="polizas-form-group">
+                        <label>¿Es renovación? Póliza anterior</label>
+                        <select
+                          disabled={!renovacionDisponible}
+                          value={formData.poliza_anterior_id || ''}
+                          onChange={(e) => setFormData({ ...formData, poliza_anterior_id: e.target.value })}
+                        >
+                          <option value="">No es renovación</option>
+                          {polizas
+                            .filter((p) => p?.id)
+                            .map((p) => (
+                              <option key={p.id} value={p.id}>
+                                #{p.id} · {p.numero || p.numero_poliza || 'Sin número'}
+                                {p.finVigencia || p.fin_vigencia
+                                  ? ` · fin ${String(p.finVigencia || p.fin_vigencia).slice(0, 10)}`
+                                  : ''}
+                              </option>
+                            ))}
+                        </select>
+                        <small>
+                          {renovacionDisponible
+                            ? 'Si renuevas una póliza vencida, elígela aquí. Eso alimenta la Tasa de renovación del Dashboard.'
+                            : 'Vínculo disponible al aplicar la migración de renovaciones.'}
+                        </small>
+                      </div>
+                    )}
+
+                    <div className="polizas-form-group">
+                      <label>
+                        Número de póliza <span className="crm-required">*</span>
+                      </label>
+                      <input
+                        required
+                        value={formData.numero_poliza}
+                        onChange={(e) => setFormData({ ...formData, numero_poliza: e.target.value })}
+                        placeholder="Ej: 123-456789-01"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="polizas-grid-4">
+                    <div className="polizas-form-group">
+                      <label>Fecha de emisión</label>
+                      <input
+                        type="date"
+                        value={formData.fecha_emision}
+                        onChange={(e) => setFormData({ ...formData, fecha_emision: e.target.value })}
+                      />
+                      <small>Define el mes de Pólizas vendidas, Prima emitida y Meta comercial.</small>
+                    </div>
+                    <div className="polizas-form-group">
+                      <label>Moneda</label>
+                      <input
+                        value={formData.moneda}
+                        onChange={(e) => setFormData({ ...formData, moneda: e.target.value })}
+                        placeholder="MXN"
+                      />
+                      <small>Debe coincidir con la moneda de la meta (ej. MXN).</small>
+                    </div>
+                    <div className="polizas-form-group">
+                      <label>
+                        Inicio vigencia <span className="crm-required">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={formData.inicio_vigencia}
+                        onChange={(e) => setFormData({ ...formData, inicio_vigencia: e.target.value })}
+                      />
+                    </div>
+                    <div className="polizas-form-group">
+                      <label>
+                        Fin vigencia <span className="crm-required">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={formData.fin_vigencia}
+                        onChange={(e) => setFormData({ ...formData, fin_vigencia: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                {/* Bloque 2: Información de cliente y aseguradora */}
+                <section className="crm-modal-section">
+                  <div className="crm-modal-section-head">
+                    <Users size={16} />
+                    <span>Información de cliente y aseguradora</span>
+                  </div>
+
+                  <div className="polizas-grid-2">
+                    <div className="polizas-form-group">
+                      <label>
+                        Contratante <span className="crm-required">*</span>
+                      </label>
+                      <div className="polizas-field-control-row">
+                        <select
+                          required
+                          value={formData.contratante_id}
+                          onChange={(e) => setFormData({ ...formData, contratante_id: e.target.value })}
+                        >
+                          <option value="">Selecciona…</option>
+                          {catalogos.contratantes.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.nombre}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="polizas-field-action-btn"
+                          onClick={() => handleOpenQuickCatalog('contratante', 'search')}
+                          title="Buscar contratante existente"
+                        >
+                          <Search size={14} /> Buscar
+                        </button>
+                        {can('contratantes.manage') && (
+                          <button
+                            type="button"
+                            className="polizas-field-action-btn is-create"
+                            onClick={() =>
+                              aiDetectedData?.contratante?.nombre
+                                ? handleRegisterContratanteFromAi()
+                                : handleOpenQuickCatalog('contratante', 'create', aiDetectedData?.contratante)
+                            }
+                            title="Registrar contratante (usa datos del PDF si hay extracción)"
+                          >
+                            <Plus size={14} /> Agregar
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="polizas-form-group">
+                      <label>
+                        Aseguradora <span className="crm-required">*</span>
+                      </label>
+                      <div className="polizas-field-control-row">
+                        <select
+                          required
+                          value={formData.aseguradora_id}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              aseguradora_id: e.target.value,
+                              agente_id: '',
+                            })
+                          }
+                        >
+                          <option value="">Selecciona…</option>
+                          {catalogos.aseguradoras.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.nombre}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="polizas-field-action-btn"
+                          onClick={() => handleOpenQuickCatalog('aseguradora', 'search')}
+                          title="Buscar aseguradora en catálogo"
+                        >
+                          <Search size={14} /> Buscar
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="polizas-grid-2">
+                    <div className="polizas-form-group">
+                      <label>
+                        Ramo <span className="crm-required">*</span>
+                      </label>
+                      <div className="polizas-field-control-row">
+                        <select
+                          required
+                          value={formData.ramo_id}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              ramo_id: e.target.value,
+                              subramo_id: '',
+                            })
+                          }
+                        >
+                          <option value="">Selecciona…</option>
+                          {catalogos.ramos.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.nombre}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="polizas-field-action-btn"
+                          onClick={() => handleOpenQuickCatalog('ramo', 'search')}
+                          title="Buscar ramo en catálogo"
+                        >
+                          <Search size={14} /> Buscar
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="polizas-form-group">
+                      <label>
+                        Subramo <span className="crm-required">*</span>
+                      </label>
+                      <div className="polizas-field-control-row">
+                        <select
+                          required
+                          value={formData.subramo_id}
+                          onChange={(e) => setFormData({ ...formData, subramo_id: e.target.value })}
+                        >
+                          <option value="">Selecciona…</option>
+                          {subramosFiltrados.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.nombre}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="polizas-field-action-btn"
+                          onClick={() => handleOpenQuickCatalog('subramo', 'search')}
+                          title="Buscar subramo en catálogo"
+                        >
+                          <Search size={14} /> Buscar
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="polizas-grid-agente">
+                    <div className="polizas-form-group">
+                      <label>Agente (opcional, id agente_workspace)</label>
+                      <div className="polizas-field-control-row">
+                        <select
+                          value={formData.agente_id}
+                          onChange={(e) => setFormData({ ...formData, agente_id: e.target.value })}
+                        >
+                          <option value="">Ninguno</option>
+                          {agentesOpciones.map((aw) => (
+                            <option key={aw.id} value={aw.id}>
+                              {aw.agente?.nombre} {aw.agente?.apellido || ''} ( #{aw.id} )
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="polizas-field-action-btn"
+                          onClick={() => handleOpenQuickCatalog('agente', 'search')}
+                          title="Buscar agente existente"
+                        >
+                          <Search size={14} /> Buscar
+                        </button>
+                        {can('agentes.manage') && (
+                          <button
+                            type="button"
+                            className="polizas-field-action-btn is-create"
+                            onClick={() => handleOpenQuickCatalog('agente', 'create', aiDetectedData?.agente)}
+                            title="Registrar nuevo agente"
+                          >
+                            <Plus size={14} /> Agregar
+                          </button>
+                        )}
+                      </div>
+                      <small>Debe tener clave para la aseguradora elegida.</small>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Bloque 3: Información financiera y cobranza */}
+                <section className="crm-modal-section">
+                  <div className="crm-modal-section-head">
+                    <Coins size={16} />
+                    <span>Información financiera y cobranza</span>
+                  </div>
+
+                  <div className="polizas-grid-3">
+                    <div className="polizas-form-group">
+                      <label>Prima neta</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={formData.prima_neta}
+                        onChange={(e) =>
+                          setFormData((prev) => applyPremiumCalc(prev, { prima_neta: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="polizas-form-group">
+                      <label>IVA</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={formData.iva}
+                        readOnly
+                        title="Se calcula automáticamente: prima neta × 16%"
+                      />
+                    </div>
+                    <div className="polizas-form-group">
+                      <label>Prima total</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={formData.prima_total}
+                        readOnly
+                        title="Se calcula automáticamente: prima neta + IVA"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="polizas-grid-3 polizas-grid-cobranza">
+                    <div className="polizas-form-group">
+                      <label>Frecuencia de cobro</label>
+                      <select
+                        value={formData.frecuencia_cobro}
+                        onChange={(e) =>
+                          setFormData((prev) =>
+                            applyPremiumCalc(prev, { frecuencia_cobro: e.target.value })
+                          )
+                        }
+                      >
+                        <option value="unico">Único</option>
+                        <option value="mensual">Mensual</option>
+                        <option value="trimestral">Trimestral</option>
+                      </select>
+                    </div>
+                    <div className="polizas-form-group">
+                      <label>Monto por cuota</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={formData.monto_cuota}
+                        readOnly
+                        placeholder="Prima total ÷ frecuencia"
+                        title="Se calcula automáticamente según frecuencia"
+                      />
+                    </div>
+                    <div className="polizas-form-group polizas-phone-highlight">
+                      <label className="polizas-phone-label">
+                        <Phone size={14} />
+                        <span>Tel. notificación cobranza</span>
+                      </label>
+                      <input
+                        value={formData.telefono_notificacion}
+                        onChange={(e) =>
+                          setFormData({ ...formData, telefono_notificacion: e.target.value })
+                        }
+                        placeholder="Opcional, si vacío, tel. del contratante"
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                {/* Detalles específicos según ramo/subramo */}
+                {((isEdit && !detallesListos) || (isEdit && detallesListos && !tipoAlta) || (isDrawer && detallesListos && tipoAlta)) && (
+                  <section className="crm-modal-section">
+                    <div className="crm-modal-section-head">
+                      <FileText size={16} />
+                      <span>Datos específicos del ramo</span>
+                    </div>
+
+                    {isEdit && !detallesListos && (
+                      <p className="gsea-auth-error">{cargaDetalles.error || 'Cargando datos específicos de la póliza…'}</p>
+                    )}
+                    {isEdit && detallesListos && !tipoAlta && (
+                      <p className="gsea-auth-error">No se pudo identificar una sección específica con el ramo y subramo del catálogo actual.</p>
+                    )}
+                    {isDrawer && detallesListos && tipoAlta && (
+                      <>
+                        {(['auto', 'moto'].includes(tipoAlta) ? ['vehiculo'] : tipoAlta === 'medicos' ? ['gastos_medicos'] : tipoAlta === 'viaje' ? ['viaje'] : []).map((group) => (
+                          <div key={group} className="polizas-detalle-block">
+                            <p className="polizas-detalle-subtitle">
+                              {group === 'vehiculo' ? 'Datos del vehículo' : group === 'gastos_medicos' ? 'Gastos médicos' : 'Datos del viaje'}
+                            </p>
+                            <div className="polizas-grid-3">
+                              <DetalleInputs group={group} tipo={tipoAlta} value={detalles[group]} onChange={(key, value) => setDetalles((prev) => ({ ...prev, [group]: { ...prev[group], [key]: value } }))} />
                             </div>
                           </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
-
-              {err && <p className="gsea-auth-error">{err}</p>}
-
-              <div className="polizas-form-group">
-                <div className="polizas-field-label-row">
-                  <label>Contratante *</label>
-                  <div className="polizas-field-actions">
-                    <button
-                      type="button"
-                      className="polizas-field-action-btn"
-                      onClick={() => handleOpenQuickCatalog('contratante', 'search')}
-                      title="Buscar contratante existente"
-                    >
-                      <Search size={11} /> Buscar
-                    </button>
-                    {can('contratantes.manage') && (
-                      <button
-                        type="button"
-                        className="polizas-field-action-btn is-create"
-                        onClick={() =>
-                          aiDetectedData?.contratante?.nombre
-                            ? handleRegisterContratanteFromAi()
-                            : handleOpenQuickCatalog('contratante', 'create', aiDetectedData?.contratante)
-                        }
-                        title="Registrar contratante (usa datos del PDF si hay extracción)"
-                      >
-                        <Plus size={11} /> Agregar
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <select
-                  required
-                  value={formData.contratante_id}
-                  onChange={(e) => setFormData({ ...formData, contratante_id: e.target.value })}
-                >
-                  <option value="">Selecciona…</option>
-                  {catalogos.contratantes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="polizas-form-group">
-                <div className="polizas-field-label-row">
-                  <label>Aseguradora *</label>
-                  <div className="polizas-field-actions">
-                    <button
-                      type="button"
-                      className="polizas-field-action-btn"
-                      onClick={() => handleOpenQuickCatalog('aseguradora', 'search')}
-                      title="Buscar aseguradora en catálogo"
-                    >
-                      <Search size={11} /> Buscar
-                    </button>
-                  </div>
-                </div>
-                <select
-                  required
-                  value={formData.aseguradora_id}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      aseguradora_id: e.target.value,
-                      agente_id: '',
-                    })
-                  }
-                >
-                  <option value="">Selecciona…</option>
-                  {catalogos.aseguradoras.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="polizas-form-row">
-                <div className="polizas-form-group">
-                  <div className="polizas-field-label-row">
-                    <label>Ramo *</label>
-                    <div className="polizas-field-actions">
-                      <button
-                        type="button"
-                        className="polizas-field-action-btn"
-                        onClick={() => handleOpenQuickCatalog('ramo', 'search')}
-                        title="Buscar ramo en catálogo"
-                      >
-                        <Search size={11} /> Buscar
-                      </button>
-                    </div>
-                  </div>
-                  <select
-                    required
-                    value={formData.ramo_id}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        ramo_id: e.target.value,
-                        subramo_id: '',
-                      })
-                    }
-                  >
-                    <option value="">Selecciona…</option>
-                    {catalogos.ramos.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.nombre}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="polizas-form-group">
-                  <div className="polizas-field-label-row">
-                    <label>Subramo *</label>
-                    <div className="polizas-field-actions">
-                      <button
-                        type="button"
-                        className="polizas-field-action-btn"
-                        onClick={() => handleOpenQuickCatalog('subramo', 'search')}
-                        title="Buscar subramo en catálogo"
-                      >
-                        <Search size={11} /> Buscar
-                      </button>
-                    </div>
-                  </div>
-                  <select
-                    required
-                    value={formData.subramo_id}
-                    onChange={(e) => setFormData({ ...formData, subramo_id: e.target.value })}
-                  >
-                    <option value="">Selecciona…</option>
-                    {subramosFiltrados.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.nombre}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="polizas-form-group">
-                <div className="polizas-field-label-row">
-                  <label>Agente (opcional, id agente_workspace)</label>
-                  <div className="polizas-field-actions">
-                    <button
-                      type="button"
-                      className="polizas-field-action-btn"
-                      onClick={() => handleOpenQuickCatalog('agente', 'search')}
-                      title="Buscar agente existente"
-                    >
-                      <Search size={11} /> Buscar
-                    </button>
-                    {can('agentes.manage') && (
-                      <button
-                        type="button"
-                        className="polizas-field-action-btn is-create"
-                        onClick={() => handleOpenQuickCatalog('agente', 'create', aiDetectedData?.agente)}
-                        title="Registrar nuevo agente"
-                      >
-                        <Plus size={11} /> Agregar
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <select
-                  value={formData.agente_id}
-                  onChange={(e) => setFormData({ ...formData, agente_id: e.target.value })}
-                >
-                  <option value="">Ninguno</option>
-                  {agentesOpciones.map((aw) => (
-                    <option key={aw.id} value={aw.id}>
-                      {aw.agente?.nombre} {aw.agente?.apellido || ''} ( #{aw.id} )
-                    </option>
-                  ))}
-                </select>
-                <small style={{ opacity: 0.8 }}>
-                  Debe tener clave para la aseguradora elegida.
-                </small>
-              </div>
-
-              {type === 'add' && <div className="polizas-form-group">
-                <label>¿Es renovación? Póliza anterior</label>
-                <select
-                  disabled={!renovacionDisponible}
-                  value={formData.poliza_anterior_id || ''}
-                  onChange={e => setFormData({ ...formData, poliza_anterior_id: e.target.value })}
-                >
-                  <option value="">No es renovación</option>
-                  {polizas
-                    .filter((p) => p?.id)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        #{p.id} · {p.numero || p.numero_poliza || 'Sin número'}
-                        {p.finVigencia || p.fin_vigencia
-                          ? ` · fin ${String(p.finVigencia || p.fin_vigencia).slice(0, 10)}`
-                          : ''}
-                      </option>
-                    ))}
-                </select>
-                <small>
-                  {renovacionDisponible
-                    ? 'Si renuevas una póliza vencida, elígela aquí. Eso alimenta la Tasa de renovación del Dashboard.'
-                    : 'Vínculo disponible al aplicar la migración de renovaciones.'}
-                </small>
-              </div>}
-              <div className="polizas-form-group">
-                <label>Número de póliza *</label>
-                <input
-                  required
-                  value={formData.numero_poliza}
-                  onChange={(e) => setFormData({ ...formData, numero_poliza: e.target.value })}
-                  placeholder="Ej: 123-456789-01"
-                />
-              </div>
-
-              <div className="polizas-form-row">
-                <div className="polizas-form-group">
-                  <label>Fecha de emisión</label>
-                  <input
-                    type="date"
-                    value={formData.fecha_emision}
-                    onChange={(e) => setFormData({ ...formData, fecha_emision: e.target.value })}
-                  />
-                  <small>Define el mes de Pólizas vendidas, Prima emitida y Meta comercial.</small>
-                </div>
-                <div className="polizas-form-group">
-                  <label>Moneda</label>
-                  <input
-                    value={formData.moneda}
-                    onChange={(e) => setFormData({ ...formData, moneda: e.target.value })}
-                    placeholder="MXN"
-                  />
-                  <small>Debe coincidir con la moneda de la meta (ej. MXN).</small>
-                </div>
-              </div>
-
-              <div className="polizas-form-row">
-                <div className="polizas-form-group">
-                  <label>Inicio vigencia *</label>
-                  <input
-                    type="date"
-                    required
-                    value={formData.inicio_vigencia}
-                    onChange={(e) => setFormData({ ...formData, inicio_vigencia: e.target.value })}
-                  />
-                </div>
-                <div className="polizas-form-group">
-                  <label>Fin vigencia *</label>
-                  <input
-                    type="date"
-                    required
-                    value={formData.fin_vigencia}
-                    onChange={(e) => setFormData({ ...formData, fin_vigencia: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="polizas-form-row">
-                <div className="polizas-form-group">
-                  <label>Prima neta</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={formData.prima_neta}
-                    onChange={(e) =>
-                      setFormData((prev) => applyPremiumCalc(prev, { prima_neta: e.target.value }))
-                    }
-                  />
-                </div>
-                <div className="polizas-form-group">
-                  <label>IVA</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={formData.iva}
-                    readOnly
-                    title="Se calcula automáticamente: prima neta × 16%"
-                  />
-                </div>
-                <div className="polizas-form-group">
-                  <label>Prima total</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={formData.prima_total}
-                    readOnly
-                    title="Se calcula automáticamente: prima neta + IVA"
-                  />
-                </div>
-              </div>
-
-              <div className="polizas-form-row">
-                <div className="polizas-form-group">
-                  <label>Frecuencia de cobro</label>
-                  <select
-                    value={formData.frecuencia_cobro}
-                    onChange={(e) =>
-                      setFormData((prev) =>
-                        applyPremiumCalc(prev, { frecuencia_cobro: e.target.value })
-                      )
-                    }
-                  >
-                    <option value="unico">Único</option>
-                    <option value="mensual">Mensual</option>
-                    <option value="trimestral">Trimestral</option>
-                  </select>
-                </div>
-                <div className="polizas-form-group">
-                  <label>Monto por cuota</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={formData.monto_cuota}
-                    readOnly
-                    placeholder="Prima total ÷ frecuencia"
-                    title="Se calcula automáticamente según frecuencia"
-                  />
-                </div>
-                <div className="polizas-form-group">
-                  <label>Tel. notificación cobranza</label>
-                  <input
-                    value={formData.telefono_notificacion}
-                    onChange={(e) =>
-                      setFormData({ ...formData, telefono_notificacion: e.target.value })
-                    }
-                    placeholder="Opcional; si vacío, tel. del contratante"
-                  />
-                </div>
-              </div>
-
-              {isEdit && !detallesListos && <p className="gsea-auth-error">{cargaDetalles.error || 'Cargando datos específicos de la póliza…'}</p>}
-              {isEdit && detallesListos && !tipoAlta && <p className="gsea-auth-error">No se pudo identificar una sección específica con el ramo y subramo del catálogo actual.</p>}
-              {isDrawer && detallesListos && tipoAlta && (
-                <>
-                  {(['auto', 'moto'].includes(tipoAlta) ? ['vehiculo'] : tipoAlta === 'medicos' ? ['gastos_medicos'] : tipoAlta === 'viaje' ? ['viaje'] : []).map((group) => (
-                    <React.Fragment key={group}>
-                      <div className="polizas-form-group"><label>{group === 'vehiculo' ? 'Datos del vehículo' : group === 'gastos_medicos' ? 'Gastos médicos' : 'Datos del viaje'}</label></div>
-                      <div className="polizas-form-row">
-                        <DetalleInputs group={group} tipo={tipoAlta} value={detalles[group]} onChange={(key, value) => setDetalles((prev) => ({ ...prev, [group]: { ...prev[group], [key]: value } }))} />
-                      </div>
-                    </React.Fragment>
-                  ))}
-                  {(['auto', 'moto', 'danos'].includes(tipoAlta) ? ['coberturas'] : ['asegurados', 'beneficiarios', 'coberturas']).map((group) => (
-                    <React.Fragment key={group}>
-                      <div className="polizas-form-group"><label>{group === 'asegurados' ? 'Asegurados' : group === 'beneficiarios' ? 'Beneficiarios' : 'Coberturas'}</label></div>
-                      {group === 'asegurados' && aseguradosProtegidos && <p className="gsea-auth-error">No se pueden modificar asegurados con beneficiarios vinculados: se perderían sus asociaciones.</p>}
-                      {detalles[group].map((item, index) => (
-                        <React.Fragment key={index}>
-                          <div className="polizas-form-row">
-                            <DetalleInputs group={group} tipo={tipoAlta} value={item} disabled={group === 'asegurados' && aseguradosProtegidos} onChange={(key, value) => setDetalles((prev) => ({ ...prev, [group]: prev[group].map((row, i) => i === index ? { ...row, [key]: value } : row) }))} />
+                        ))}
+                        {(['auto', 'moto', 'danos'].includes(tipoAlta) ? ['coberturas'] : ['asegurados', 'beneficiarios', 'coberturas']).map((group) => (
+                          <div key={group} className="polizas-detalle-block">
+                            <p className="polizas-detalle-subtitle">
+                              {group === 'asegurados' ? 'Asegurados' : group === 'beneficiarios' ? 'Beneficiarios' : 'Coberturas'}
+                            </p>
+                            {group === 'asegurados' && aseguradosProtegidos && (
+                              <p className="gsea-auth-error">No se pueden modificar asegurados con beneficiarios vinculados: se perderían sus asociaciones.</p>
+                            )}
+                            {detalles[group].map((item, index) => (
+                              <div key={index} className="polizas-detalle-card">
+                                <div className="polizas-grid-3">
+                                  <DetalleInputs group={group} tipo={tipoAlta} value={item} disabled={group === 'asegurados' && aseguradosProtegidos} onChange={(key, value) => setDetalles((prev) => ({ ...prev, [group]: prev[group].map((row, i) => i === index ? { ...row, [key]: value } : row) }))} />
+                                </div>
+                                <div className="polizas-detalle-card-actions">
+                                  <button type="button" className="polizas-detalle-btn-remove" disabled={group === 'asegurados' && aseguradosProtegidos} onClick={() => setDetalles((prev) => ({ ...prev, [group]: prev[group].filter((_, i) => i !== index) }))}>
+                                    Quitar {group === 'asegurados' ? 'asegurado' : group === 'beneficiarios' ? 'beneficiario' : 'cobertura'} {index + 1}
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                            <div>
+                              <button type="button" className="polizas-field-action-btn is-create" disabled={group === 'asegurados' && aseguradosProtegidos} onClick={() => setDetalles((prev) => ({ ...prev, [group]: [...prev[group], {}] }))}>
+                                <Plus size={14} /> Agregar {group === 'asegurados' ? 'asegurado' : group === 'beneficiarios' ? 'beneficiario' : 'cobertura'}
+                              </button>
+                            </div>
                           </div>
-                          <button type="button" className="polizas-btn-cancel" disabled={group === 'asegurados' && aseguradosProtegidos} onClick={() => setDetalles((prev) => ({ ...prev, [group]: prev[group].filter((_, i) => i !== index) }))}>
-                            Quitar {group === 'asegurados' ? 'asegurado' : group === 'beneficiarios' ? 'beneficiario' : 'cobertura'} {index + 1}
-                          </button>
-                        </React.Fragment>
-                      ))}
-                      <button type="button" className="polizas-btn-cancel" disabled={group === 'asegurados' && aseguradosProtegidos} onClick={() => setDetalles((prev) => ({ ...prev, [group]: [...prev[group], {}] }))}>
-                        Agregar {group === 'asegurados' ? 'asegurado' : group === 'beneficiarios' ? 'beneficiario' : 'cobertura'}
-                      </button>
-                    </React.Fragment>
-                  ))}
-                </>
-              )}
+                        ))}
+                      </>
+                    )}
+                  </section>
+                )}
+              </div>
 
               <div className="polizas-form-actions">
                 <button type="button" onClick={onClose} className="polizas-btn-cancel">
                   Cancelar
                 </button>
                 <button type="submit" className="polizas-btn-submit" disabled={saving || !detallesListos}>
-                  {saving ? 'Guardando…' : type === 'add' ? 'Guardar Póliza' : 'Actualizar'}
+                  {!saving && <Save size={16} />}
+                  <span>{saving ? 'Guardando…' : type === 'add' ? 'Guardar Póliza' : 'Actualizar'}</span>
                 </button>
               </div>
             </form>

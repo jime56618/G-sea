@@ -6,11 +6,6 @@ import {
   AlertCircle,
   Loader2,
   Check,
-  Building2,
-  User,
-  Shield,
-  Tag,
-  Folders,
 } from 'lucide-react';
 import { apiFetch } from '../utils/apiClient';
 
@@ -233,23 +228,6 @@ export default function PolizaQuickCatalogModal({
     }
   };
 
-  const getIcon = () => {
-    switch (catalogType) {
-      case 'contratante':
-        return <Building2 size={20} className="polizas-quick-icon" />;
-      case 'agente':
-        return <User size={20} className="polizas-quick-icon" />;
-      case 'aseguradora':
-        return <Shield size={20} className="polizas-quick-icon" />;
-      case 'ramo':
-        return <Folders size={20} className="polizas-quick-icon" />;
-      case 'subramo':
-        return <Tag size={20} className="polizas-quick-icon" />;
-      default:
-        return <Search size={20} className="polizas-quick-icon" />;
-    }
-  };
-
   // Guardar Contratante con verificación de duplicados en el servidor
   const handleSaveContratante = async (forceSave = false) => {
     setFormError('');
@@ -398,7 +376,6 @@ export default function PolizaQuickCatalogModal({
       >
         <div className="polizas-quick-catalog-header">
           <div className="polizas-quick-catalog-title-wrapper">
-            {getIcon()}
             <div>
               <h3 className="polizas-quick-catalog-title">{getTitle()}</h3>
               <p className="polizas-quick-catalog-subtitle">
@@ -422,7 +399,7 @@ export default function PolizaQuickCatalogModal({
 
         {/* MODO BÚSQUEDA */}
         {currentMode === 'search' && (
-          <div className="polizas-quick-search-section">
+          <div className="polizas-quick-search-section crm-modal-scroll">
             <div className="polizas-quick-search-box">
               <Search size={16} className="polizas-quick-search-icon" />
               <input
@@ -458,7 +435,7 @@ export default function PolizaQuickCatalogModal({
                 <span>Cargando catálogo…</span>
               </div>
             ) : filteredList.length > 0 ? (
-              <div className="polizas-quick-results-list">
+              <div className="polizas-quick-results-list crm-modal-scroll">
                 {filteredList.map((item) => {
                   let mainText = '';
                   let subText = '';
@@ -564,7 +541,7 @@ export default function PolizaQuickCatalogModal({
 
         {/* MODO CREACIÓN RÁPIDA (CONTRATANTE O AGENTE) */}
         {currentMode === 'create' && canCreateCurrent && (
-          <div className="polizas-quick-create-section">
+          <div className="polizas-quick-create-section crm-modal-scroll">
             {formError && (
               <div className="polizas-ai-alert-error" role="alert">
                 <AlertCircle size={16} />

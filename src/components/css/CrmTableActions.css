@@ -1,0 +1,83 @@
+/* ============================================
+   CRM TABLE RECORD ACTIONS (SHARED STANDARD)
+   ============================================ */
+
+.crm-actions-header {
+  text-align: center !important;
+}
+
+.crm-actions-header .agents-table-head-content {
+  justify-content: center;
+}
+
+.crm-actions-cell {
+  text-align: center !important;
+  vertical-align: middle;
+}
+
+.crm-table-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 1;
+}
+
+.crm-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+  line-height: 1;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.crm-action-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.crm-action-btn:active {
+  transform: translateY(0) scale(0.96);
+}
+
+.crm-action-btn:focus-visible {
+  outline: 2px solid #1E488F;
+  outline-offset: 2px;
+}
+
+.crm-action-btn--edit {
+  background: #eef2ff;
+  color: #1E488F;
+}
+
+.crm-action-btn--edit:hover {
+  background: #1E488F;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(30, 72, 143, 0.25);
+}
+
+.crm-action-btn--delete {
+  background: #fee2e2;
+  color: #ef4444;
+}
+
+.crm-action-btn--delete:hover {
+  background: #ef4444;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25);
+}
+

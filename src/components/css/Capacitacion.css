@@ -945,37 +945,38 @@ body {
 .capacitacion-modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 20000;
+  z-index: 10000;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
-  background: rgba(0, 31, 63, 0.4);
-  backdrop-filter: blur(4px);
+  padding: 20px;
+  background: var(--crm-modal-backdrop, rgba(15, 23, 42, 0.48));
+  backdrop-filter: blur(3px);
 }
 
 .capacitacion-modal {
-  background: white;
-  border-radius: 32px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+  background: #ffffff;
+  border-radius: var(--crm-modal-radius, 16px);
+  border: 1px solid var(--crm-modal-border, #e5eaf1);
+  box-shadow: var(--crm-modal-shadow, 0 24px 60px -12px rgba(15, 23, 42, 0.25));
   width: 100%;
-  max-width: 420px;
-  padding: 32px;
+  max-width: 440px;
+  padding: 28px;
   position: relative;
 }
 
 .capacitacion-modal-close {
   position: absolute;
-  top: 20px;
-  right: 20px;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  background: white;
-  color: #94a3b8;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #64748b;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -983,7 +984,7 @@ body {
 
 .capacitacion-modal-close:hover {
   background: #f1f5f9;
-  color: #ef4444;
+  color: #0b1b3d;
 }
 
 .capacitacion-modal-icon {

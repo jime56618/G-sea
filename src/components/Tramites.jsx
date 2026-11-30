@@ -2,11 +2,11 @@ import { useRecordExport } from '../utils/useRecordExport';
 import RecordExportTools, { RecordPageCheckbox, RecordRowCheckbox } from './RecordExportTools';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import React, { useState, useMemo, useRef, Fragment, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
+import TableRowActions from './TableRowActions';
 import {
-  FiTrash2,
   FiSearch,
   FiPlus,
   FiAlertCircle,
@@ -21,13 +21,7 @@ import {
   FiUser,
   FiFileText,
   FiX,
-  FiMoreVertical,
-  FiEye,
-  FiCopy,
-  FiPrinter,
-  FiEdit2,
 } from 'react-icons/fi';
-import { Menu, Transition } from '@headlessui/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './css/Tramites.css';
 
@@ -418,7 +412,7 @@ const Tramites = () => {
                     <th>Póliza</th>
                     <th>Estado</th>
                     <th>Última Modificación</th>
-                    <th>Acciones</th>
+                    <th className="crm-actions-header">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -465,82 +459,14 @@ const Tramites = () => {
                             </span>
                           </div>
                         </td>
-                        <td>
-                          <div className="tramites-actions-cell">
-                            <motion.button
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.95 }}
-                              type="button"
-                              className="tramites-action-btn tramites-edit-btn"
-                              onClick={() => handleEditClick(item)}
-                              title="Editar"
-                            >
-                              <FiEdit2 />
-                            </motion.button>
-                            <motion.button
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.95 }}
-                              type="button"
-                              className="tramites-action-btn tramites-delete-btn"
-                              onClick={() => {
-                                setSelectedItem(item);
-                                setIsDeleteModalOpen(true);
-                              }}
-                              title="Eliminar"
-                            >
-                              <FiTrash2 />
-                            </motion.button>
-                            <Menu as="div" className="tramites-actions-menu">
-                              <Menu.Button as="div" className="tramites-actions-button" title="Más opciones">
-                                <FiMoreVertical size={18} />
-                              </Menu.Button>
-                              <Transition
-                                as={Fragment}
-                                enter="tramites-transition-enter"
-                                enterFrom="tramites-transition-enter-from"
-                                enterTo="tramites-transition-enter-to"
-                                leave="tramites-transition-leave"
-                                leaveFrom="tramites-transition-leave-from"
-                                leaveTo="tramites-transition-leave-to"
-                              >
-                                <Menu.Items className="tramites-menu-items">
-                                  <Menu.Item>
-                                    {({ active }) => (
-                                      <button
-                                        type="button"
-                                        className={`tramites-menu-item ${active ? 'tramites-menu-item-active' : ''}`}
-                                      >
-                                        <FiEye size={14} />
-                                        <span>Ver detalles</span>
-                                      </button>
-                                    )}
-                                  </Menu.Item>
-                                  <Menu.Item>
-                                    {({ active }) => (
-                                      <button
-                                        type="button"
-                                        className={`tramites-menu-item ${active ? 'tramites-menu-item-active' : ''}`}
-                                      >
-                                        <FiCopy size={14} />
-                                        <span>Duplicar</span>
-                                      </button>
-                                    )}
-                                  </Menu.Item>
-                                  <Menu.Item>
-                                    {({ active }) => (
-                                      <button
-                                        type="button"
-                                        className={`tramites-menu-item ${active ? 'tramites-menu-item-active' : ''}`}
-                                      >
-                                        <FiPrinter size={14} />
-                                        <span>Imprimir</span>
-                                      </button>
-                                    )}
-                                  </Menu.Item>
-                                </Menu.Items>
-                              </Transition>
-                            </Menu>
-                          </div>
+                        <td className="crm-actions-cell">
+                          <TableRowActions
+                            onEdit={() => handleEditClick(item)}
+                            onDelete={() => {
+                              setSelectedItem(item);
+                              setIsDeleteModalOpen(true);
+                            }}
+                          />
                         </td>
                       </motion.tr>
                     );
@@ -616,23 +542,20 @@ const Tramites = () => {
         {isAddModalOpen && (
           <div className="tramites-modal-overlay tramites-drawer-overlay">
             <motion.div
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "tween", duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
+              initial={{ opacity: 0, scale: 0.97, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 10 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="tramites-modal-panel tramites-modal-add tramites-drawer-panel"
             >
               <div className="tramites-modal-header">
-                <div className="tramites-modal-header-icon">
-                  <FiFileText />
-                </div>
                 <h2 className="tramites-modal-title">Nuevo Trámite</h2>
-                <button type="button" className="tramites-modal-close" onClick={() => setIsAddModalOpen(false)}>
-                  <FiX size={20} />
+                <button type="button" className="tramites-modal-close" onClick={() => setIsAddModalOpen(false)} aria-label="Cerrar">
+                  <FiX size={18} />
                 </button>
               </div>
               <form onSubmit={handleAddTramite}>
-                <div className="tramites-modal-form">
+                <div className="tramites-modal-form crm-modal-scroll">
                   <div className="tramites-form-grid">
                     <div className="tramites-form-group">
                       <label>Folio</label>
@@ -742,10 +665,10 @@ const Tramites = () => {
         {isEditModalOpen && (
           <div className="tramites-modal-overlay tramites-drawer-overlay">
             <motion.div
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "tween", duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
+              initial={{ opacity: 0, scale: 0.97, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 10 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="tramites-modal-panel tramites-modal-add tramites-drawer-panel"
             >
               <div className="tramites-modal-header">
@@ -753,16 +676,17 @@ const Tramites = () => {
                 <button
                   type="button"
                   className="tramites-modal-close"
+                  aria-label="Cerrar"
                   onClick={() => {
                     setIsEditModalOpen(false);
                     setSelectedItem(null);
                   }}
                 >
-                  <FiX size={20} />
+                  <FiX size={18} />
                 </button>
               </div>
               <form onSubmit={handleSaveEdit}>
-                <div className="tramites-modal-form">
+                <div className="tramites-modal-form crm-modal-scroll">
                   <div className="tramites-form-grid">
                     <div className="tramites-form-group">
                       <label>Folio</label>

@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
+import TableRowActions from './TableRowActions';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   FiPlus,
@@ -12,7 +13,6 @@ import {
   FiSearch,
   FiMail,
   FiPhone,
-  FiEdit2,
   FiChevronLeft,
   FiChevronRight,
   FiBriefcase,
@@ -193,7 +193,7 @@ export default function Clientes() {
                     <th>Email</th>
                     <th>Teléfono</th>
                     <th>Pólizas</th>
-                    <th>Acciones</th>
+                    <th className="crm-actions-header">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -228,17 +228,8 @@ export default function Clientes() {
                         </div>
                       </td>
                       <td>{client.polizas_count}</td>
-                      <td className="clientes-actions-cell">
-                        <motion.button
-                          type="button"
-                          whileHover={{ scale: 1.08 }}
-                          whileTap={{ scale: 0.95 }}
-                          className="clientes-action-btn clientes-edit-btn"
-                          onClick={() => openModal('editar', client)}
-                          title="Editar"
-                        >
-                          <FiEdit2 />
-                        </motion.button>
+                      <td className="clientes-actions-cell crm-actions-cell">
+                        <TableRowActions onEdit={() => openModal('editar', client)} />
                       </td>
                     </motion.tr>
                   ))}
@@ -392,73 +383,74 @@ function FormularioCliente({ title, onClose, onSaved, initial }) {
 
   return (
     <motion.div
-      initial={{ x: 56, opacity: 0.96 }}
-      animate={{ x: 0, opacity: 1 }}
-      exit={{ x: 56, opacity: 0.96 }}
-      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+      initial={{ opacity: 0, scale: 0.97, y: 10 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.97, y: 10 }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className="clientes-modal-panel clientes-modal-form-panel clientes-drawer-panel"
     >
       <div className="clientes-modal-header">
         <h2 className="clientes-modal-title">{title}</h2>
-        <button type="button" onClick={onClose} className="clientes-modal-close-btn">
-          <FiX />
+        <button type="button" onClick={onClose} className="clientes-modal-close-btn" aria-label="Cerrar">
+          <FiX size={18} />
         </button>
       </div>
 
       <form className="clientes-modal-form-content" onSubmit={handleSubmit}>
-        {err && <p className="gsea-auth-error">{err}</p>}
+        <div className="clientes-form-section crm-modal-scroll">
+          {err && <p className="gsea-auth-error">{err}</p>}
+          <section className="crm-modal-section">
+            <h3 className="clientes-form-section-title">Datos del contratante</h3>
 
-        <div className="clientes-form-section">
-          <h3 className="clientes-form-section-title">Datos del contratante</h3>
-          
-          <div className="clientes-form-grid">
-            <div className="clientes-form-group">
-              <label>Nombre o razón social *</label>
-              <input
-                type="text"
-                value={form.nombre}
-                onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-                placeholder="Ej: Juan Pérez García"
-                required
-              />
+            <div className="clientes-form-grid">
+              <div className="clientes-form-group">
+                <label>Nombre o razón social <span className="crm-required">*</span></label>
+                <input
+                  type="text"
+                  value={form.nombre}
+                  onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+                  placeholder="Ej: Juan Pérez García"
+                  required
+                />
+              </div>
+              <div className="clientes-form-group">
+                <label>RFC</label>
+                <input
+                  type="text"
+                  value={form.rfc}
+                  onChange={(e) => setForm({ ...form, rfc: e.target.value })}
+                  placeholder="XXXX000101XXX"
+                />
+              </div>
+              <div className="clientes-form-group">
+                <label>Email</label>
+                <input
+                  type="email"
+                  value={form.correo}
+                  onChange={(e) => setForm({ ...form, correo: e.target.value })}
+                  placeholder="cliente@email.com"
+                />
+              </div>
+              <div className="clientes-form-group">
+                <label>Teléfono</label>
+                <input
+                  type="text"
+                  value={form.telefono}
+                  onChange={(e) => setForm({ ...form, telefono: e.target.value })}
+                  placeholder="999 000 0000"
+                />
+              </div>
+              <div className="clientes-form-group clientes-full-width">
+                <label>Dirección</label>
+                <input
+                  type="text"
+                  value={form.direccion}
+                  onChange={(e) => setForm({ ...form, direccion: e.target.value })}
+                  placeholder="Calle, número, colonia, ciudad"
+                />
+              </div>
             </div>
-            <div className="clientes-form-group">
-              <label>RFC</label>
-              <input
-                type="text"
-                value={form.rfc}
-                onChange={(e) => setForm({ ...form, rfc: e.target.value })}
-                placeholder="XXXX000101XXX"
-              />
-            </div>
-            <div className="clientes-form-group">
-              <label>Email</label>
-              <input
-                type="email"
-                value={form.correo}
-                onChange={(e) => setForm({ ...form, correo: e.target.value })}
-                placeholder="cliente@email.com"
-              />
-            </div>
-            <div className="clientes-form-group">
-              <label>Teléfono</label>
-              <input
-                type="text"
-                value={form.telefono}
-                onChange={(e) => setForm({ ...form, telefono: e.target.value })}
-                placeholder="999 000 0000"
-              />
-            </div>
-            <div className="clientes-form-group clientes-full-width">
-              <label>Dirección</label>
-              <input
-                type="text"
-                value={form.direccion}
-                onChange={(e) => setForm({ ...form, direccion: e.target.value })}
-                placeholder="Calle, número, colonia, ciudad"
-              />
-            </div>
-          </div>
+          </section>
         </div>
 
         <div className="clientes-form-actions">

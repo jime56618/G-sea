@@ -1,0 +1,94 @@
+/* ==========================================================
+   TOKENS Y UTILIDADES COMPARTIDAS — MODALES DEL CRM
+   Alcance exclusivo a modales (.crm-modal-*). No altera páginas,
+   tablas ni drawers funcionales de navegación.
+   ========================================================== */
+
+:root {
+  --crm-modal-backdrop: rgba(15, 23, 42, 0.48);
+  --crm-modal-surface: #ffffff;
+  --crm-modal-surface-alt: #fafbfd;
+  --crm-modal-border: #e5eaf1;
+  --crm-modal-section-border: #e8edf4;
+  --crm-modal-title: #0b1b3d;
+  --crm-modal-label: #334155;
+  --crm-modal-muted: #64748b;
+  --crm-modal-input-border: #d5dde8;
+  --crm-modal-input-focus: #1e488f;
+  --crm-modal-accent: #1e488f;
+  --crm-modal-primary-bg: #00e676;
+  --crm-modal-primary-hover: #00d16a;
+  --crm-modal-primary-text: #0b1b3d;
+  --crm-modal-radius: 16px;
+  --crm-modal-shadow:
+    0 24px 60px -12px rgba(15, 23, 42, 0.25),
+    0 8px 20px -8px rgba(15, 23, 42, 0.12);
+}
+
+/* Scrollbar delgado y limpio para el cuerpo desplazable de los modales */
+.crm-modal-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.crm-modal-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.crm-modal-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 6px 0;
+}
+
+.crm-modal-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+.crm-modal-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Indicador de campo obligatorio */
+.crm-required {
+  color: #dc2626;
+  margin-left: 2px;
+  font-weight: 700;
+}
+
+/* Bloques de sección dentro de modales */
+.crm-modal-section {
+  background: var(--crm-modal-surface);
+  border: 1px solid var(--crm-modal-section-border);
+  border-radius: 12px;
+  padding: 16px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.crm-modal-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--crm-modal-accent);
+}
+
+.crm-modal-section-head span {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--crm-modal-title);
+  white-space: nowrap;
+}
+
+.crm-modal-section-head::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--crm-modal-section-border);
+  margin-left: 6px;
+}
+

@@ -29,6 +29,8 @@ import Reportes from './components/Reportes';
 import PagarAseguradora from './components/PagarAseguradora';
 
 import './components/css/SaaS.css';
+import './components/css/CrmModals.css';
+import './components/css/CrmTableActions.css';
 
 export default function App() {
   return (
