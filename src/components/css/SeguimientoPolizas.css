@@ -339,6 +339,11 @@ body {
   border-bottom: 1px solid #f1f5f9;
 }
 
+.polizas-table th.text-center,
+.polizas-table td.polizas-cell-file {
+  text-align: center;
+}
+
 .polizas-row {
   transition: all 0.3s ease;
   animation: polizas-fadeIn 0.5s ease forwards;
@@ -2402,4 +2407,285 @@ body {
 
 .polizas-ai-warning-btn.is-primary:hover {
   background: #1E488F;
+}
+
+/* ===== MODAL DE DETALLES (SOLO CONSULTA) ===== */
+.polizas-detail-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  background: var(--crm-modal-backdrop, rgba(15, 23, 42, 0.48));
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.polizas-detail-panel {
+  width: min(920px, 94vw);
+  max-height: min(88vh, 860px);
+  background: var(--crm-modal-surface, #ffffff);
+  border: 1px solid var(--crm-modal-border, #e5eaf1);
+  border-radius: var(--crm-modal-radius, 16px);
+  box-shadow: var(--crm-modal-shadow, 0 24px 60px -12px rgba(15, 23, 42, 0.25));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.polizas-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--crm-modal-border, #e5eaf1);
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.polizas-detail-header__left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.polizas-detail-header__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #eef2ff;
+  color: #1E488F;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.polizas-detail-header__title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.polizas-detail-header__title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.polizas-detail-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--crm-modal-title, #0b1b3d);
+}
+
+.polizas-detail-header p {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--crm-modal-muted, #64748b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.polizas-detail-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.polizas-detail-close:hover {
+  background: #e2e8f0;
+  color: #001F3F;
+}
+
+.polizas-detail-body {
+  padding: 20px 24px;
+  background: var(--crm-modal-surface-alt, #fafbfd);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+
+.polizas-detail-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #eef2ff;
+  color: #1E488F;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.polizas-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+
+@media (max-width: 720px) {
+  .polizas-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .polizas-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.polizas-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.polizas-detail-item__label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #64748b;
+}
+
+.polizas-detail-item__value {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+.polizas-detail-item__value--strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: #1E488F;
+  font-variant-numeric: tabular-nums;
+}
+
+.polizas-detail-subblock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.polizas-detail-subblock:first-of-type {
+  padding-top: 0;
+  border-top: none;
+}
+
+.polizas-detail-subhead {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1E488F;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin: 0;
+}
+
+.polizas-detail-subcard {
+  background: #f8fafc;
+  border: 1px solid #e5eaf1;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.polizas-detail-cuotas-wrap {
+  overflow-x: auto;
+  border: 1px solid #e5eaf1;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.polizas-detail-cuotas-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.polizas-detail-cuotas-table th {
+  padding: 9px 12px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  text-align: left;
+  border-bottom: 1px solid #e5eaf1;
+}
+
+.polizas-detail-cuotas-table td {
+  padding: 9px 12px;
+  color: #0f172a;
+  font-weight: 500;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.polizas-detail-cuotas-table tr:last-child td {
+  border-bottom: none;
+}
+
+.polizas-detail-empty-note {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.polizas-detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--crm-modal-border, #e5eaf1);
+  background: #ffffff;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.polizas-detail-footer__note {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.polizas-detail-btn-close {
+  padding: 9px 18px;
+  border-radius: 10px;
+  border: 1px solid #d5dde8;
+  background: #ffffff;
+  color: #0b1b3d;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.polizas-detail-btn-close:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
 }

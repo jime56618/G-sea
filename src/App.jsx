@@ -14,6 +14,7 @@ import Tramites from './components/Tramites';
 import Clientes from './components/Clientes';
 import SeguimientoCobranza from './components/SeguimientoCobranza';
 import SeguimientoPolizas from './components/SeguimientoPolizas';
+import BalamCorePolizas from './components/BalamCorePolizas';
 import Calendario from './components/Calendario';
 import Capacitacion from './components/Capacitacion';
 
@@ -31,6 +32,7 @@ import PagarAseguradora from './components/PagarAseguradora';
 import './components/css/SaaS.css';
 import './components/css/CrmModals.css';
 import './components/css/CrmTableActions.css';
+import './components/css/CrmModuleChrome.css';
 
 export default function App() {
   return (
@@ -55,6 +57,7 @@ export default function App() {
         <Route path="/clientes" element={<ProtectedRoute><Clientes /></ProtectedRoute>} />
         <Route path="/seguimiento-cobranza" element={<ProtectedRoute><SeguimientoCobranza /></ProtectedRoute>} />
         <Route path="/seguimiento-polizas" element={<ProtectedRoute><SeguimientoPolizas /></ProtectedRoute>} />
+        <Route path="/balamcore-polizas" element={<ProtectedRoute><BalamCorePolizas /></ProtectedRoute>} />
         <Route path="/calendario" element={<ProtectedRoute><Calendario /></ProtectedRoute>} />
         <Route path="/capacitacion" element={<ProtectedRoute><Capacitacion /></ProtectedRoute>} />
 

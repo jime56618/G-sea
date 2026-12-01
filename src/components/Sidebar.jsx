@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Users, User, FileText,
   Calendar, DollarSign, GraduationCap,
-  ClipboardList, LogOut, Settings, ShieldCheck, Database, UserCircle,
+  ClipboardList, LogOut, Settings, ShieldCheck, Shield, Database, UserCircle,
   Search, ChevronLeft, ChevronRight, BarChart3,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -23,6 +23,7 @@ const PATH_ICONS = {
   "/agentes": Users,
   "/clientes": User,
   "/seguimiento-polizas": FileText,
+  "/balamcore-polizas": Shield,
   "/seguimiento-cobranza": DollarSign,
   "/capacitacion": GraduationCap,
   "/calendario": Calendar,
@@ -34,6 +35,19 @@ const PATH_ICONS = {
   "/configuracion/roles": Settings,
   "/configuracion/facturacion": DollarSign,
 };
+
+const BALAMCORE_PERMISSION = "balamcore.view";
+const BALAMCORE_WORKSPACE_ID = Number(import.meta.env.VITE_BALAMCORE_WORKSPACE_ID ?? 1);
+
+function canAccessBalamCore(session) {
+  if (!session?.current_workspace) return false;
+  const workspaceId = Number(session.current_workspace.id);
+  if (!BALAMCORE_WORKSPACE_ID || workspaceId !== BALAMCORE_WORKSPACE_ID) {
+    return false;
+  }
+  const perms = session.current_workspace?.membership?.permissions;
+  return Array.isArray(perms) && perms.includes(BALAMCORE_PERMISSION);
+}
 
 function itemIcon(path) {
   const Icon = PATH_ICONS[path] || FileText;
@@ -47,14 +61,26 @@ export default function SidebarGSEA({ onExpand }) {
   const location = useLocation();
   const { session, logout } = useAuth();
 
-  const mainMenu = useMemo(
-    () =>
-      filterMenuByPermissions(MENU_ITEMS, session).map((item) => ({
-        ...item,
-        icon: itemIcon(item.path),
-      })),
-    [session]
-  );
+  const mainMenu = useMemo(() => {
+    const base = filterMenuByPermissions(MENU_ITEMS, session);
+    if (canAccessBalamCore(session)) {
+      const balamItem = {
+        path: "/balamcore-polizas",
+        label: "Pólizas BalamCore",
+        group: "main",
+      };
+      const polizasIdx = base.findIndex((item) => item.path === "/seguimiento-polizas");
+      if (polizasIdx >= 0) {
+        base.splice(polizasIdx + 1, 0, balamItem);
+      } else {
+        base.push(balamItem);
+      }
+    }
+    return base.map((item) => ({
+      ...item,
+      icon: itemIcon(item.path),
+    }));
+  }, [session]);
 
   const adminMenu = useMemo(
     () =>

@@ -533,20 +533,21 @@ return (
           )}
 
           {/* Header */}
-          <div className="cobranza-header">
-            <div>
-              <h1 className="cobranza-title">Cobranza y Seguimiento</h1>
-              <p className="cobranza-subtitle">
+          <div className="crm-mod-header">
+            <div className="crm-mod-header-left">
+              <h1 className="crm-mod-title">Cobranza y Seguimiento</h1>
+              <p className="crm-mod-subtitle">
+                Agenda recordatorios, cuotas del mes y tareas de seguimiento con tus clientes.
               </p>
               {calendarError && (
-                <p style={{ color: "#b91c1c", marginTop: 8 }}>{calendarError}</p>
+                <p style={{ color: "#b91c1c", marginTop: 4 }}>{calendarError}</p>
               )}
               {calendarLoading && (
                 <p style={{ opacity: 0.8, marginTop: 4 }}>Cargando cuotas del mes…</p>
               )}
             </div>
-            
-            <div className="cobranza-header-actions">
+
+            <div className="crm-mod-actions">
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
@@ -556,7 +557,7 @@ return (
                 <Plus size={18} />
                 <span>Nueva actividad</span>
               </motion.button>
-              
+
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
@@ -568,6 +569,68 @@ return (
               </motion.button>
             </div>
           </div>
+
+          <section className="crm-kpi-grid crm-kpi-grid--4" aria-label="Indicadores de calendario y tareas">
+            <button
+              type="button"
+              className={`crm-kpi-card ${taskFilter === "all" ? "is-active" : ""}`}
+              onClick={() => setTaskFilter("all")}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Eventos y cuotas</span>
+                <span className="crm-kpi-value">{events.length.toLocaleString("es-MX")}</span>
+                <span className="crm-kpi-hint">Registrados en calendario</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--blue">
+                <Calendar size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${taskFilter === "pending" ? "is-active" : ""}`}
+              onClick={() => setTaskFilter((prev) => (prev === "pending" ? "all" : "pending"))}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Tareas pendientes</span>
+                <span className="crm-kpi-value">{getTaskCount("pending").toLocaleString("es-MX")}</span>
+                <span className="crm-kpi-hint">Por completar</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--amber">
+                <Clock size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${taskFilter === "completed" ? "is-active" : ""}`}
+              onClick={() => setTaskFilter((prev) => (prev === "completed" ? "all" : "completed"))}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Completadas</span>
+                <span className="crm-kpi-value">{getTaskCount("completed").toLocaleString("es-MX")}</span>
+                <span className="crm-kpi-hint">Seguimientos cerrados</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--green">
+                <CheckCircle2 size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${taskFilter === "urgent" ? "is-active" : ""}`}
+              onClick={() => setTaskFilter((prev) => (prev === "urgent" ? "all" : "urgent"))}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Urgentes</span>
+                <span className="crm-kpi-value">{getTaskCount("urgent").toLocaleString("es-MX")}</span>
+                <span className="crm-kpi-hint">Atención prioritaria</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--red">
+                <AlertCircle size={20} />
+              </span>
+            </button>
+          </section>
 
           {/* Contenido principal */}
           <div className="cobranza-grid">

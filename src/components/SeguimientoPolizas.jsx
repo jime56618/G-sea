@@ -10,12 +10,10 @@ import {
   Plus,
   FileText,
   Search,
-  UploadCloud,
   X,
   ChevronLeft,
   ChevronRight,
   AlertCircle,
-  Filter,
   Sparkles,
   Loader2,
   Users,
@@ -23,6 +21,15 @@ import {
   Phone,
   Info,
   Save,
+  Shield,
+  ShieldCheck,
+  Calendar,
+  FilterX,
+  Eye,
+  Building2,
+  User,
+  CreditCard,
+  ClipboardList,
 } from 'lucide-react';
 
 import Sidebar from '../components/Sidebar';
@@ -426,6 +433,10 @@ const SeguimientoPolizas = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [filterEstatus, setFilterEstatus] = useState('Todos');
+  const [filterAseguradora, setFilterAseguradora] = useState('todos');
+  const [filterFinDesde, setFilterFinDesde] = useState('');
+  const [filterFinHasta, setFilterFinHasta] = useState('');
+  const [onlyProximasVencer, setOnlyProximasVencer] = useState(false);
   const [dashboardAlertFilter, setDashboardAlertFilter] = useState(() => (
     location.state?.alertFilter === 'vencidas' ? 'vencidas' : null
   ));
@@ -449,7 +460,7 @@ const SeguimientoPolizas = () => {
   }, [location, navigate]);
   const [modalType, setModalType] = useState(() => location.state?.dashboardCreate && can('polizas.manage') && can('polizas.view') ? 'add' : null);
   const [selectedPoliza, setSelectedPoliza] = useState(null);
-  const [aiExtractionResult, setAiExtractionResult] = useState(null);
+  const [detailPoliza, setDetailPoliza] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(5);
@@ -482,16 +493,6 @@ const SeguimientoPolizas = () => {
     setCatalogos(next);
     writeModuleCache(CATALOGOS_CACHE_KEY, next);
     setCatalogosReady(true);
-  }, []);
-
-  const handleClearAiData = useCallback(() => {
-    setAiExtractionResult(null);
-  }, []);
-
-  const handleAiExtractedFromUpload = useCallback((result) => {
-    setAiExtractionResult(result);
-    setSelectedPoliza(null);
-    setModalType('add');
   }, []);
 
   const handleUpdateCatalogos = useCallback((catType, item) => {
@@ -554,7 +555,7 @@ const SeguimientoPolizas = () => {
       }
       return;
     }
-    if (modalType === 'add' || modalType === 'upload') {
+    if (modalType === 'add') {
       if (!catalogosAltaRevalidados.current) {
         catalogosAltaRevalidados.current = true;
         loadCatalogos().catch(() => {});
@@ -562,24 +563,143 @@ const SeguimientoPolizas = () => {
       return;
     }
     catalogosAltaRevalidados.current = false;
+    if (detailPoliza && !catalogosReady) {
+      loadCatalogos().catch(() => {});
+      return;
+    }
     if (!modalType || modalType === 'delete') return;
     if (catalogosReady && catalogos.contratantes?.length) return;
     loadCatalogos().catch(() => {});
-  }, [modalType, selectedPoliza?.id, catalogosReady, catalogos.contratantes?.length, loadCatalogos]);
+  }, [modalType, detailPoliza, selectedPoliza?.id, catalogosReady, catalogos.contratantes?.length, loadCatalogos]);
+
+  const { polizasKpis, aseguradoraOptions } = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const in30Days = new Date(today);
+    in30Days.setDate(in30Days.getDate() + 30);
+
+    const asegSet = new Set();
+    let vigentes = 0;
+    let noVigentes = 0;
+    let proximasVencer = 0;
+
+    for (const p of polizas) {
+      if (p.aseguradora && p.aseguradora !== '—') {
+        asegSet.add(p.aseguradora);
+      }
+      if (p.estatus === 'Vigente') {
+        vigentes += 1;
+        if (p.fin_vigencia) {
+          const fin = new Date(`${p.fin_vigencia}T00:00:00`);
+          if (!Number.isNaN(fin.getTime()) && fin >= today && fin <= in30Days) {
+            proximasVencer += 1;
+          }
+        }
+      } else {
+        noVigentes += 1;
+      }
+    }
+
+    return {
+      aseguradoraOptions: Array.from(asegSet).sort((a, b) => a.localeCompare(b)),
+      polizasKpis: {
+        total: polizas.length,
+        vigentes,
+        noVigentes,
+        proximasVencer,
+      },
+    };
+  }, [polizas]);
 
   const filteredPolizas = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const in30Days = new Date(today);
+    in30Days.setDate(in30Days.getDate() + 30);
+    const desde = filterFinDesde ? new Date(`${filterFinDesde}T00:00:00`) : null;
+    const hasta = filterFinHasta ? new Date(`${filterFinHasta}T00:00:00`) : null;
+
     return polizas.filter((p) => {
+      const q = searchTerm.toLowerCase();
       const matchesSearch =
-        !searchTerm ||
-        p.numero.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.contratante.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.aseguradora.toLowerCase().includes(searchTerm.toLowerCase());
+        !q ||
+        p.numero.toLowerCase().includes(q) ||
+        p.contratante.toLowerCase().includes(q) ||
+        p.aseguradora.toLowerCase().includes(q);
       const matchesFilter = dashboardAlertFilter === 'vencidas'
-        ? Boolean(p.fin_vigencia && new Date(`${p.fin_vigencia}T00:00:00`) < new Date(new Date().toDateString()))
+        ? Boolean(p.fin_vigencia && new Date(`${p.fin_vigencia}T00:00:00`) < today)
         : filterEstatus === 'Todos' || p.estatus === filterEstatus;
-      return matchesSearch && matchesFilter;
+      if (!matchesSearch || !matchesFilter) return false;
+      if (filterAseguradora !== 'todos' && p.aseguradora !== filterAseguradora) return false;
+      if (onlyProximasVencer) {
+        if (p.estatus !== 'Vigente' || !p.fin_vigencia) return false;
+        const fin = new Date(`${p.fin_vigencia}T00:00:00`);
+        if (Number.isNaN(fin.getTime()) || fin < today || fin > in30Days) return false;
+      }
+      if (desde || hasta) {
+        if (!p.fin_vigencia) return false;
+        const fin = new Date(`${p.fin_vigencia}T00:00:00`);
+        if (Number.isNaN(fin.getTime())) return false;
+        if (desde && fin < desde) return false;
+        if (hasta && fin > hasta) return false;
+      }
+      return true;
     });
-  }, [polizas, searchTerm, filterEstatus, dashboardAlertFilter]);
+  }, [
+    polizas,
+    searchTerm,
+    filterEstatus,
+    dashboardAlertFilter,
+    filterAseguradora,
+    filterFinDesde,
+    filterFinHasta,
+    onlyProximasVencer,
+  ]);
+
+  const hasActiveFilters = Boolean(
+    searchTerm.trim() ||
+      filterEstatus !== 'Todos' ||
+      filterAseguradora !== 'todos' ||
+      filterFinDesde ||
+      filterFinHasta ||
+      onlyProximasVencer ||
+      dashboardAlertFilter
+  );
+
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setFilterEstatus('Todos');
+    setFilterAseguradora('todos');
+    setFilterFinDesde('');
+    setFilterFinHasta('');
+    setOnlyProximasVencer(false);
+    setDashboardAlertFilter(null);
+    setCurrentPage(1);
+  };
+
+  const handleKpiSelect = (mode) => {
+    if (mode === 'total') {
+      handleClearFilters();
+      return;
+    }
+    setDashboardAlertFilter(null);
+    setFilterFinDesde('');
+    setFilterFinHasta('');
+    if (mode === 'vigente') {
+      const next = filterEstatus === 'Vigente' && !onlyProximasVencer ? 'Todos' : 'Vigente';
+      setFilterEstatus(next);
+      setOnlyProximasVencer(false);
+    } else if (mode === 'no_vigente') {
+      const next = filterEstatus === 'No Vigente' ? 'Todos' : 'No Vigente';
+      setFilterEstatus(next);
+      setOnlyProximasVencer(false);
+    } else if (mode === 'por_vencer') {
+      const next = !onlyProximasVencer;
+      setOnlyProximasVencer(next);
+      setFilterEstatus(next ? 'Vigente' : 'Todos');
+    }
+    setCurrentPage(1);
+  };
 
   const totalPages = Math.ceil(filteredPolizas.length / itemsPerPage) || 1;
 
@@ -658,12 +778,15 @@ const SeguimientoPolizas = () => {
               {successMsg}
             </div>
           )}
-          <div className="polizas-header">
-            <div className="polizas-header-left">
-              <h1 className="polizas-title">Seguimiento de Pólizas</h1>
+          <div className="crm-mod-header">
+            <div className="crm-mod-header-left">
+              <h1 className="crm-mod-title">Seguimiento de Pólizas</h1>
+              <p className="crm-mod-subtitle">
+                Administra pólizas activas, vigencias y renovaciones de tu cartera.
+              </p>
             </div>
 
-            <div className="polizas-header-actions">
+            <div className="crm-mod-actions">
               <RecordExportTools controller={exportController} buttonClass="polizas-btn-upload" />
               <button
                 type="button"
@@ -676,10 +799,6 @@ const SeguimientoPolizas = () => {
                 <Plus size={18} />
                 <span>Agregar Póliza</span>
               </button>
-              <button type="button" onClick={() => setModalType('upload')} className="polizas-btn-upload">
-                <UploadCloud size={18} />
-                <span>Subir Documento</span>
-              </button>
             </div>
           </div>
 
@@ -690,41 +809,207 @@ const SeguimientoPolizas = () => {
           )}
           {loading && <p style={{ marginBottom: '1rem' }}>Cargando pólizas…</p>}
 
-          <div className="polizas-search-section">
-            <div className="polizas-search-wrapper">
-              <Search className="polizas-search-icon" size={18} />
-              <input
-                type="text"
-                placeholder="Buscar por número, contratante o aseguradora..."
-                className="polizas-search-input"
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setCurrentPage(1);
-                }}
-              />
+          <section className="crm-kpi-grid crm-kpi-grid--4" aria-label="Indicadores de seguimiento de pólizas">
+            <button
+              type="button"
+              className={`crm-kpi-card ${!hasActiveFilters ? 'is-active' : ''}`}
+              onClick={() => handleKpiSelect('total')}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Total de pólizas</span>
+                <span className="crm-kpi-value">{polizasKpis.total.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">Cartera registrada</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--blue">
+                <Shield size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${filterEstatus === 'Vigente' && !onlyProximasVencer && !dashboardAlertFilter ? 'is-active' : ''}`}
+              onClick={() => handleKpiSelect('vigente')}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Pólizas vigentes</span>
+                <span className="crm-kpi-value">{polizasKpis.vigentes.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">Dentro de vigencia</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--green">
+                <ShieldCheck size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${filterEstatus === 'No Vigente' && !dashboardAlertFilter ? 'is-active' : ''}`}
+              onClick={() => handleKpiSelect('no_vigente')}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">No vigentes</span>
+                <span className="crm-kpi-value">{polizasKpis.noVigentes.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">Fuera de vigencia o vencidas</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--red">
+                <AlertCircle size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${onlyProximasVencer ? 'is-active' : ''}`}
+              onClick={() => handleKpiSelect('por_vencer')}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Próximas a vencer</span>
+                <span className="crm-kpi-value">{polizasKpis.proximasVencer.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">Vigentes con fin en ≤ 30 días</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--amber">
+                <Calendar size={20} />
+              </span>
+            </button>
+          </section>
+
+          <section className="crm-filters-card" aria-label="Buscador y filtros de pólizas">
+            <div className="crm-filters-top">
+              <div className="crm-search-wrapper">
+                <Search className="crm-search-icon" size={18} />
+                <input
+                  type="text"
+                  placeholder="Buscar por número, contratante o aseguradora..."
+                  className="crm-search-input"
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+              </div>
+
+              <button
+                type="button"
+                className="crm-btn-clear"
+                onClick={handleClearFilters}
+                disabled={!hasActiveFilters}
+              >
+                <FilterX size={16} />
+                Limpiar filtros
+              </button>
             </div>
 
-            <div className="polizas-filter-wrapper">
-              <label className="polizas-filter-label">
-                <Filter size={16} />
-                <span>Filtrar por:</span>
-              </label>
-              <select
-                className="polizas-filter-select-visible"
-                onChange={(e) => {
-                  setFilterEstatus(e.target.value);
-                  setDashboardAlertFilter(null);
-                  setCurrentPage(1);
-                }}
-                value={filterEstatus}
-              >
-                <option value="Todos">Todos los estados</option>
-                <option value="Vigente">Vigente</option>
-                <option value="No Vigente">No Vigente</option>
-              </select>
+            <div className="crm-filters-grid crm-filters-grid--cols-4">
+              <div className="crm-filter-field">
+                <label htmlFor="polizas-filter-estatus">Estatus</label>
+                <select
+                  id="polizas-filter-estatus"
+                  className="crm-filter-control"
+                  onChange={(e) => {
+                    setFilterEstatus(e.target.value);
+                    if (e.target.value !== 'Vigente') setOnlyProximasVencer(false);
+                    setDashboardAlertFilter(null);
+                    setCurrentPage(1);
+                  }}
+                  value={filterEstatus}
+                >
+                  <option value="Todos">Todos los estados</option>
+                  <option value="Vigente">Vigente</option>
+                  <option value="No Vigente">No Vigente</option>
+                </select>
+              </div>
+
+              <div className="crm-filter-field">
+                <label htmlFor="polizas-filter-aseguradora">Aseguradora</label>
+                <select
+                  id="polizas-filter-aseguradora"
+                  className="crm-filter-control"
+                  value={filterAseguradora}
+                  onChange={(e) => {
+                    setFilterAseguradora(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                >
+                  <option value="todos">Todas las aseguradoras</option>
+                  {aseguradoraOptions.map((aseg) => (
+                    <option key={aseg} value={aseg}>
+                      {aseg}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="crm-filter-field">
+                <label htmlFor="polizas-filter-fin-desde">Vigencia desde</label>
+                <input
+                  id="polizas-filter-fin-desde"
+                  type="date"
+                  className="crm-filter-control"
+                  value={filterFinDesde}
+                  onChange={(e) => {
+                    setFilterFinDesde(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+              </div>
+
+              <div className="crm-filter-field">
+                <label htmlFor="polizas-filter-fin-hasta">Vigencia hasta</label>
+                <input
+                  id="polizas-filter-fin-hasta"
+                  type="date"
+                  className="crm-filter-control"
+                  value={filterFinHasta}
+                  onChange={(e) => {
+                    setFilterFinHasta(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+              </div>
             </div>
-          </div>
+
+            <div className="crm-filters-meta">
+              <span>
+                Mostrando <strong>{filteredPolizas.length.toLocaleString('es-MX')}</strong> de{' '}
+                <strong>{polizas.length.toLocaleString('es-MX')}</strong> pólizas
+              </span>
+              {(onlyProximasVencer || dashboardAlertFilter === 'vencidas') && (
+                <div className="crm-quick-pills">
+                  {onlyProximasVencer && (
+                    <span className="crm-quick-pill">
+                      Filtro activo: Próximas a vencer (≤ 30 días)
+                      <button
+                        type="button"
+                        aria-label="Quitar filtro próximas a vencer"
+                        onClick={() => {
+                          setOnlyProximasVencer(false);
+                          setFilterEstatus('Todos');
+                          setCurrentPage(1);
+                        }}
+                      >
+                        <X size={13} />
+                      </button>
+                    </span>
+                  )}
+                  {dashboardAlertFilter === 'vencidas' && (
+                    <span className="crm-quick-pill">
+                      Alerta Dashboard: Pólizas vencidas
+                      <button
+                        type="button"
+                        aria-label="Quitar filtro de alerta vencidas"
+                        onClick={() => {
+                          setDashboardAlertFilter(null);
+                          setFilterEstatus('Todos');
+                          setCurrentPage(1);
+                        }}
+                      >
+                        <X size={13} />
+                      </button>
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
           <div className="polizas-table-container">
             <div className="polizas-table-wrapper">
               <table className="polizas-table">
@@ -734,7 +1019,7 @@ const SeguimientoPolizas = () => {
                     <th style={{ position: 'relative' }}><RecordPageCheckbox controller={exportController} />Número de Póliza</th>
                     <th>Aseguradora</th>
                     <th>Contratante</th>
-                    <th className="text-center">Archivo</th>
+                    <th className="text-center">Detalles</th>
                     <th>Vigencia (fin)</th>
                     <th>Estatus</th>
                     <th className="text-center crm-actions-header">Acciones</th>
@@ -760,8 +1045,14 @@ const SeguimientoPolizas = () => {
                           <span className="polizas-contratante">{poliza.contratante}</span>
                         </td>
                         <td className="polizas-cell polizas-cell-file text-center">
-                          <button type="button" className="polizas-file-btn" title="Documentos (API: poliza_documentos)">
-                            <FileText size={16} />
+                          <button
+                            type="button"
+                            className="polizas-file-btn"
+                            onClick={() => setDetailPoliza(poliza)}
+                            title="Ver detalles de la póliza"
+                            aria-label={`Ver detalles de la póliza ${poliza.numero || ''}`}
+                          >
+                            <Eye size={16} aria-hidden="true" />
                           </button>
                         </td>
                         <td className="polizas-cell polizas-cell-vigencia">
@@ -867,6 +1158,15 @@ const SeguimientoPolizas = () => {
         </main>
       </div>
 
+      {detailPoliza && (
+        <PolizaDetailModal
+          polizaRow={detailPoliza}
+          polizas={polizas}
+          catalogos={catalogos}
+          onClose={() => setDetailPoliza(null)}
+        />
+      )}
+
       {modalType && (
         <ModalManager
           renovacionDisponible={renovacionDisponible}
@@ -875,18 +1175,13 @@ const SeguimientoPolizas = () => {
           data={selectedPoliza}
           catalogos={catalogos}
           onUpdateCatalogos={handleUpdateCatalogos}
-          initialAiData={aiExtractionResult}
-          onClearAiData={handleClearAiData}
-          onAiExtractedFromUpload={handleAiExtractedFromUpload}
           onClose={() => {
             setModalType(null);
             setSelectedPoliza(null);
-            setAiExtractionResult(null);
           }}
           onSaved={(kind) => {
             setModalType(null);
             setSelectedPoliza(null);
-            setAiExtractionResult(null);
             loadPolizas();
             showSuccess(
               kind === 'edit'
@@ -1095,9 +1390,6 @@ const ModalManager = ({
   onUpdateCatalogos,
   renovacionDisponible,
   polizas = [],
-  initialAiData,
-  onClearAiData,
-  onAiExtractedFromUpload,
   onClose,
   onSaved,
   onDeleteConfirm,
@@ -1114,16 +1406,13 @@ const ModalManager = ({
   const aseguradosProtegidos = isEdit && Boolean(cargaDetalles.originales?.beneficiarios.some((row) => row.asegurado_id != null));
   const tipoAlta = isDrawer ? tipoPolizaAlta(formData, catalogos) : null;
 
-  // Estados y referencias para IA y Subida
+  // Estados y referencias para IA dentro del formulario
   const skipDetallesResetRef = useRef(false);
   const drawerFileInputRef = useRef(null);
-  const uploadInputRef = useRef(null);
   const [analyzingAi, setAnalyzingAi] = useState(false);
-  const [uploadError, setUploadError] = useState('');
   const [drawerAiError, setDrawerAiError] = useState('');
-  const [isDragging, setIsDragging] = useState(false);
   const [aiWarnings, setAiWarnings] = useState([]);
-  const [aiDetectedData, setAiDetectedData] = useState(() => initialAiData?.detected || null);
+  const [aiDetectedData, setAiDetectedData] = useState(null);
 
   // Estado para modal de búsqueda / registro rápido de catálogos
   const [quickCatalog, setQuickCatalog] = useState({
@@ -1274,7 +1563,6 @@ const ModalManager = ({
     return () => { active = false; };
   }, [type, data]);
 
-  const appliedAiDataRef = useRef(null);
   const initializedEditIdRef = useRef(null);
   const prevRamoRef = useRef(formData.ramo_id);
   const prevSubramoRef = useRef(formData.subramo_id);
@@ -1354,22 +1642,10 @@ const ModalManager = ({
     }
   }, [type, data?.id, data?.raw]);
 
-  // Aplicación única de datos de extracción IA en alta (sin reiniciar en re-renders posteriores ni al actualizar catálogos)
-  useEffect(() => {
-    if (type === 'add' && initialAiData && appliedAiDataRef.current !== initialAiData) {
-      appliedAiDataRef.current = initialAiData;
-      skipDetallesResetRef.current = true;
-      applyExtractedAiResult(initialAiData);
-      setAiDetectedData(initialAiData.detected || null);
-      if (onClearAiData) onClearAiData();
-    }
-  }, [type, initialAiData, applyExtractedAiResult, onClearAiData]);
-
   // Limpieza de mensajes de error al cambiar de tipo de modal
   useEffect(() => {
     setErr('');
     setDrawerAiError('');
-    setUploadError('');
   }, [type]);
 
   const subramosFiltrados = useMemo(() => {
@@ -1406,22 +1682,6 @@ const ModalManager = ({
     if (formData.telefono_notificacion.trim())
       payload.telefono_notificacion = formData.telefono_notificacion.trim();
     return payload;
-  };
-
-  const handleProcessUploadPdf = async (file) => {
-    setUploadError('');
-    if (!file) return;
-    setAnalyzingAi(true);
-    try {
-      const res = await requestPdfAiExtraction(file);
-      if (onAiExtractedFromUpload) {
-        onAiExtractedFromUpload(res);
-      }
-    } catch (ex) {
-      setUploadError(ex.message || 'Error al procesar el archivo.');
-    } finally {
-      setAnalyzingAi(false);
-    }
   };
 
   const handleDrawerAiFile = async (file) => {
@@ -1496,8 +1756,6 @@ const ModalManager = ({
         return 'Editar Póliza';
       case 'delete':
         return 'Confirmar Eliminación';
-      case 'upload':
-        return 'Subir Documento';
       default:
         return '';
     }
@@ -1546,74 +1804,6 @@ const ModalManager = ({
                 </button>
               </div>
             </div>
-          ) : type === 'upload' ? (
-            analyzingAi ? (
-              <div className="polizas-ai-loading-container">
-                <Loader2 size={44} className="polizas-ai-spinner" />
-                <p className="polizas-ai-loading-title">Analizando póliza con inteligencia artificial…</p>
-                <p className="polizas-ai-loading-sub">
-                  Google Gemini está leyendo la carátula para extraer número de póliza, vigencias, primas, coberturas y datos del bien asegurado.
-                </p>
-              </div>
-            ) : (
-              <div className="polizas-upload-content">
-                {uploadError && (
-                  <div className="polizas-ai-alert-error" role="alert">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <AlertCircle size={18} />
-                      <span>{uploadError}</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="polizas-ai-alert-close"
-                      onClick={() => setUploadError('')}
-                      aria-label="Cerrar error"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                )}
-                <div
-                  className={`polizas-upload-area ${isDragging ? 'is-dragging' : ''}`}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDragging(true);
-                  }}
-                  onDragLeave={(e) => {
-                    e.preventDefault();
-                    setIsDragging(false);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setIsDragging(false);
-                    const f = e.dataTransfer.files?.[0];
-                    if (f) handleProcessUploadPdf(f);
-                  }}
-                  onClick={() => uploadInputRef.current?.click()}
-                  title="Haz clic para seleccionar o arrastra aquí tu póliza PDF"
-                >
-                  <UploadCloud size={44} className="polizas-upload-icon" />
-                  <p className="polizas-upload-text">Arrastra aquí la carátula de la póliza en PDF o haz clic para seleccionar</p>
-                  <p className="polizas-upload-hint">Formatos soportados: PDF hasta 10 MB con texto seleccionable</p>
-                  <input
-                    type="file"
-                    ref={uploadInputRef}
-                    accept=".pdf"
-                    className="polizas-upload-input"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleProcessUploadPdf(f);
-                      e.target.value = '';
-                    }}
-                  />
-                </div>
-                <div className="polizas-upload-actions">
-                  <button type="button" onClick={onClose} className="polizas-btn-cancel">
-                    Cancelar
-                  </button>
-                </div>
-              </div>
-            )
           ) : (
             <form onSubmit={handleSubmit} className="polizas-form">
               <div className="polizas-form-scroll crm-modal-scroll">
@@ -2252,5 +2442,689 @@ const ModalManager = ({
     </motion.div>
   );
 };
+
+const FRECUENCIA_COBRO_LABELS = {
+  unico: 'Único',
+  mensual: 'Mensual',
+  trimestral: 'Trimestral',
+  semestral: 'Semestral',
+  anual: 'Anual',
+};
+
+const CUOTA_ESTATUS_LABELS = {
+  pendiente: 'Pendiente',
+  pagado: 'Pagado',
+  vencido: 'Vencido',
+  vencida: 'Vencida',
+  cancelado: 'Cancelado',
+};
+
+function formatPolizaDetailDate(value) {
+  if (!value || typeof value !== 'string') return '—';
+  const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return '—';
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(year, month - 1, day);
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return '—';
+  }
+  return parsed.toLocaleDateString('es-MX', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+}
+
+function formatPolizaDetailDateTime(value) {
+  if (!value) return '—';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return formatPolizaDetailDate(String(value));
+  }
+  return parsed.toLocaleString('es-MX', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatPolizaDetailMoney(value, currency = 'MXN') {
+  if (value === null || value === undefined || value === '') return '—';
+  const num = Number(value);
+  if (!Number.isFinite(num)) return String(value);
+  try {
+    return new Intl.NumberFormat('es-MX', {
+      style: 'currency',
+      currency: currency || 'MXN',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(num);
+  } catch {
+    return `${currency || 'MXN'} ${num.toFixed(2)}`;
+  }
+}
+
+function hasAnyValue(obj) {
+  if (!obj || typeof obj !== 'object') return false;
+  return Object.values(obj).some((val) => val !== null && val !== undefined && val !== '');
+}
+
+const PolizaDetailModal = ({ polizaRow, polizas = [], catalogos = {}, onClose }) => {
+  const [loadedState, setLoadedState] = useState({ id: null, poliza: null, done: false });
+  const targetId = polizaRow?.id ?? null;
+  const fullPoliza =
+    loadedState.id === targetId && loadedState.poliza ? loadedState.poliza : polizaRow?.raw || null;
+  const loadingFull = Boolean(targetId) && !(loadedState.id === targetId && loadedState.done);
+
+  useEffect(() => {
+    if (!targetId) return undefined;
+
+    const controller = new AbortController();
+    let active = true;
+
+    fetchJson(`${API_URL}/polizas/${targetId}`, { signal: controller.signal })
+      .then((res) => {
+        if (!active) return;
+        setLoadedState({
+          id: targetId,
+          poliza: res && typeof res === 'object' ? res : null,
+          done: true,
+        });
+      })
+      .catch((err) => {
+        if (err?.name === 'AbortError' || !active) return;
+        setLoadedState({ id: targetId, poliza: null, done: true });
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [targetId]);
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  const p = fullPoliza || polizaRow?.raw || {};
+  const moneda = p.moneda || 'MXN';
+  const contratante = p.contratante || {};
+  const aseguradora = p.aseguradora || {};
+  const ramo = p.ramo || {};
+  const subramo = p.subramo || {};
+
+  const agenteWorkspaceMatch = useMemo(() => {
+    const awId = p.agente_id ?? p.agente_workspace?.id ?? p.agenteWorkspace?.id;
+    if (!awId) return null;
+    const fromCat = (catalogos.agentesWorkspace || []).find(
+      (aw) => Number(aw.id) === Number(awId)
+    );
+    return fromCat || p.agente_workspace || p.agenteWorkspace || null;
+  }, [catalogos.agentesWorkspace, p.agenteWorkspace, p.agente_id, p.agente_workspace]);
+
+  const agentePersona = agenteWorkspaceMatch?.agente || null;
+  const agenteNombre = agentePersona
+    ? [agentePersona.nombre, agentePersona.apellido].filter(Boolean).join(' ').trim() || '—'
+    : 'Sin agente asignado';
+  const claveAseguradora = useMemo(() => {
+    const claves =
+      agenteWorkspaceMatch?.claves_aseguradora ||
+      agenteWorkspaceMatch?.clavesAseguradora ||
+      [];
+    const match = claves.find(
+      (c) => Number(c.aseguradora_id) === Number(p.aseguradora_id)
+    );
+    return match?.clave_agente || '—';
+  }, [agenteWorkspaceMatch, p.aseguradora_id]);
+
+  const polizaAnterior = useMemo(() => {
+    if (!p.poliza_anterior_id) return null;
+    return polizas.find((item) => Number(item.id) === Number(p.poliza_anterior_id)) || null;
+  }, [p.poliza_anterior_id, polizas]);
+
+  const estatusLabel = computeEstatus(
+    p.inicio_vigencia?.slice(0, 10),
+    p.fin_vigencia?.slice(0, 10)
+  );
+  const isVigente = estatusLabel === 'Vigente';
+
+  const vehiculo = p.vehiculo || null;
+  const gastosMedicos = p.gastos_medicos || p.gastosMedicos || null;
+  const viaje = p.viaje || null;
+  const asegurados = Array.isArray(p.asegurados) ? p.asegurados : [];
+  const beneficiarios = Array.isArray(p.beneficiarios) ? p.beneficiarios : [];
+  const coberturas = Array.isArray(p.coberturas) ? p.coberturas : [];
+  const documentos = Array.isArray(p.documentos) ? p.documentos : [];
+  const cuotas = Array.isArray(p.cobranza_cuotas)
+    ? p.cobranza_cuotas
+    : Array.isArray(p.cobranzaCuotas)
+      ? p.cobranzaCuotas
+      : [];
+
+  const hasVehiculo = hasAnyValue(vehiculo);
+  const hasGastosMedicos = hasAnyValue(gastosMedicos);
+  const hasViaje = hasAnyValue(viaje);
+  const hasDatosAdicionales =
+    hasVehiculo ||
+    hasGastosMedicos ||
+    hasViaje ||
+    asegurados.length > 0 ||
+    beneficiarios.length > 0 ||
+    coberturas.length > 0 ||
+    documentos.length > 0;
+
+  return (
+    <div
+      className="polizas-detail-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="poliza-detail-modal-title"
+      onClick={onClose}
+    >
+      <div className="polizas-detail-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="polizas-detail-header">
+          <div className="polizas-detail-header__left">
+            <span className="polizas-detail-header__icon">
+              <FileText size={20} />
+            </span>
+            <div className="polizas-detail-header__title-wrap">
+              <div className="polizas-detail-header__title-line">
+                <h2 id="poliza-detail-modal-title">
+                  Póliza {p.numero_poliza || polizaRow?.numero || 'Sin número'}
+                </h2>
+                <span
+                  className={`polizas-status ${
+                    isVigente ? 'polizas-status-vigente' : 'polizas-status-no-vigente'
+                  }`}
+                >
+                  <span
+                    className={`polizas-status-dot ${
+                      isVigente ? 'polizas-dot-vigente' : 'polizas-dot-no-vigente'
+                    }`}
+                  />
+                  <span className="polizas-status-label">{estatusLabel}</span>
+                </span>
+              </div>
+              <p>{contratante.nombre || polizaRow?.contratante || 'Contratante no especificado'}</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="polizas-detail-close"
+            onClick={onClose}
+            aria-label="Cerrar detalles"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="polizas-detail-body crm-modal-scroll">
+          {loadingFull && (
+            <div className="polizas-detail-loading" role="status">
+              <Loader2 size={15} className="polizas-ai-spinner" />
+              <span>Consultando información completa de la póliza…</span>
+            </div>
+          )}
+
+          {/* 1. Información general */}
+          <section className="crm-modal-section">
+            <div className="crm-modal-section-head">
+              <FileText size={16} />
+              <span>Información general</span>
+            </div>
+            <div className="polizas-detail-grid">
+              <PolizaDetailField
+                label="Número de póliza"
+                value={p.numero_poliza || polizaRow?.numero || '—'}
+                strong
+              />
+              <PolizaDetailField label="ID de registro" value={p.id != null ? `#${p.id}` : '—'} />
+              <PolizaDetailField label="Ramo" value={ramo.nombre || '—'} />
+              <PolizaDetailField label="Subramo" value={subramo.nombre || '—'} />
+              <PolizaDetailField
+                label="Fecha de emisión"
+                value={formatPolizaDetailDate(p.fecha_emision)}
+              />
+              <PolizaDetailField
+                label="Póliza anterior (renovación)"
+                value={
+                  p.poliza_anterior_id
+                    ? polizaAnterior?.numero || `ID #${p.poliza_anterior_id}`
+                    : 'No es renovación'
+                }
+              />
+            </div>
+          </section>
+
+          {/* 2. Datos del contratante */}
+          <section className="crm-modal-section">
+            <div className="crm-modal-section-head">
+              <User size={16} />
+              <span>Datos del contratante</span>
+            </div>
+            <div className="polizas-detail-grid">
+              <PolizaDetailField
+                label="Nombre o razón social"
+                value={contratante.nombre || polizaRow?.contratante || '—'}
+              />
+              <PolizaDetailField label="RFC" value={contratante.rfc || '—'} />
+              <PolizaDetailField label="Correo electrónico" value={contratante.email || '—'} />
+              <PolizaDetailField label="Teléfono" value={contratante.telefono || '—'} />
+              <PolizaDetailField label="Dirección" value={contratante.direccion || '—'} />
+            </div>
+          </section>
+
+          {/* 3. Datos de la aseguradora y del agente */}
+          <section className="crm-modal-section">
+            <div className="crm-modal-section-head">
+              <Building2 size={16} />
+              <span>Datos de la aseguradora y del agente</span>
+            </div>
+            <div className="polizas-detail-grid">
+              <PolizaDetailField
+                label="Aseguradora"
+                value={aseguradora.nombre || polizaRow?.aseguradora || '—'}
+              />
+              <PolizaDetailField label="Agente asignado" value={agenteNombre} />
+              <PolizaDetailField label="Clave con aseguradora" value={claveAseguradora} />
+              <PolizaDetailField label="Cédula del agente" value={agentePersona?.cedula || '—'} />
+              <PolizaDetailField label="Correo del agente" value={agentePersona?.email || '—'} />
+              <PolizaDetailField
+                label="Teléfono del agente"
+                value={agentePersona?.telefono || '—'}
+              />
+            </div>
+          </section>
+
+          {/* 4. Vigencia y estatus */}
+          <section className="crm-modal-section">
+            <div className="crm-modal-section-head">
+              <ShieldCheck size={16} />
+              <span>Vigencia y estatus</span>
+            </div>
+            <div className="polizas-detail-grid">
+              <PolizaDetailField label="Estatus actual" value={estatusLabel} strong />
+              <PolizaDetailField
+                label="Inicio de vigencia"
+                value={formatPolizaDetailDate(p.inicio_vigencia)}
+              />
+              <PolizaDetailField
+                label="Fin de vigencia"
+                value={formatPolizaDetailDate(p.fin_vigencia)}
+              />
+              <PolizaDetailField
+                label="Fecha de registro"
+                value={formatPolizaDetailDateTime(p.created_at)}
+              />
+              <PolizaDetailField
+                label="Última actualización"
+                value={formatPolizaDetailDateTime(p.updated_at)}
+              />
+            </div>
+          </section>
+
+          {/* 5. Información financiera */}
+          <section className="crm-modal-section">
+            <div className="crm-modal-section-head">
+              <Coins size={16} />
+              <span>Información financiera</span>
+            </div>
+            <div className="polizas-detail-grid">
+              <PolizaDetailField label="Moneda" value={moneda} />
+              <PolizaDetailField
+                label="Prima neta"
+                value={formatPolizaDetailMoney(p.prima_neta, moneda)}
+              />
+              <PolizaDetailField label="IVA" value={formatPolizaDetailMoney(p.iva, moneda)} />
+              <PolizaDetailField
+                label="Prima total"
+                value={formatPolizaDetailMoney(p.prima_total, moneda)}
+                strong
+              />
+            </div>
+          </section>
+
+          {/* 6. Información y condiciones de pago */}
+          <section className="crm-modal-section">
+            <div className="crm-modal-section-head">
+              <CreditCard size={16} />
+              <span>Información y condiciones de pago</span>
+            </div>
+            <div className="polizas-detail-grid">
+              <PolizaDetailField
+                label="Frecuencia de cobro"
+                value={
+                  FRECUENCIA_COBRO_LABELS[String(p.frecuencia_cobro || '').toLowerCase()] ||
+                  p.frecuencia_cobro ||
+                  '—'
+                }
+              />
+              <PolizaDetailField
+                label="Monto por cuota"
+                value={formatPolizaDetailMoney(p.monto_cuota, moneda)}
+                strong
+              />
+              <PolizaDetailField
+                label="Tel. notificación cobranza"
+                value={p.telefono_notificacion || '—'}
+              />
+              <PolizaDetailField
+                label="Cuotas registradas"
+                value={
+                  cuotas.length > 0
+                    ? `${cuotas.length}`
+                    : p.cobranza_cuotas_count != null
+                      ? `${p.cobranza_cuotas_count}`
+                      : '0'
+                }
+              />
+            </div>
+
+            {cuotas.length > 0 && (
+              <div className="polizas-detail-subblock">
+                <p className="polizas-detail-subhead">Calendario de cuotas ({cuotas.length})</p>
+                <div className="polizas-detail-cuotas-wrap">
+                  <table className="polizas-detail-cuotas-table">
+                    <thead>
+                      <tr>
+                        <th>Cuota</th>
+                        <th>Fecha programada</th>
+                        <th>Monto</th>
+                        <th>Estatus</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {cuotas.map((cuota, idx) => (
+                        <tr key={cuota.id || idx}>
+                          <td>#{cuota.numero_cuota ?? idx + 1}</td>
+                          <td>{formatPolizaDetailDate(cuota.fecha_programada)}</td>
+                          <td>{formatPolizaDetailMoney(cuota.monto, moneda)}</td>
+                          <td>
+                            {CUOTA_ESTATUS_LABELS[String(cuota.estatus || '').toLowerCase()] ||
+                              cuota.estatus ||
+                              '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* 7. Datos adicionales registrados */}
+          <section className="crm-modal-section">
+            <div className="crm-modal-section-head">
+              <ClipboardList size={16} />
+              <span>Datos adicionales registrados</span>
+            </div>
+
+            {!hasDatosAdicionales ? (
+              <p className="polizas-detail-empty-note">
+                Esta póliza no tiene datos adicionales específicos del ramo ni documentos adjuntos registrados.
+              </p>
+            ) : (
+              <>
+                {hasVehiculo && (
+                  <div className="polizas-detail-subblock">
+                    <p className="polizas-detail-subhead">Datos del vehículo</p>
+                    <div className="polizas-detail-subcard">
+                      <div className="polizas-detail-grid">
+                        <PolizaDetailField label="Marca" value={vehiculo.marca || '—'} />
+                        <PolizaDetailField label="Modelo" value={vehiculo.modelo || '—'} />
+                        <PolizaDetailField label="Año" value={vehiculo.anio || '—'} />
+                        <PolizaDetailField label="Serie / NIV" value={vehiculo.serie || '—'} />
+                        <PolizaDetailField label="Placas" value={vehiculo.placas || '—'} />
+                        <PolizaDetailField label="Motor" value={vehiculo.motor || '—'} />
+                        <PolizaDetailField
+                          label="Pasajeros"
+                          value={vehiculo.pasajeros != null ? String(vehiculo.pasajeros) : '—'}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {hasGastosMedicos && (
+                  <div className="polizas-detail-subblock">
+                    <p className="polizas-detail-subhead">Gastos médicos</p>
+                    <div className="polizas-detail-subcard">
+                      <div className="polizas-detail-grid">
+                        <PolizaDetailField label="Plan" value={gastosMedicos.nombre_plan || '—'} />
+                        <PolizaDetailField
+                          label="Nivel hospitalario"
+                          value={gastosMedicos.nivel_hospitalario || '—'}
+                        />
+                        <PolizaDetailField
+                          label="Suma asegurada"
+                          value={
+                            gastosMedicos.suma_asegurada_texto ||
+                            formatPolizaDetailMoney(gastosMedicos.suma_asegurada, moneda)
+                          }
+                        />
+                        <PolizaDetailField
+                          label="Deducible"
+                          value={
+                            gastosMedicos.deducible_texto ||
+                            formatPolizaDetailMoney(gastosMedicos.deducible, moneda)
+                          }
+                        />
+                        <PolizaDetailField
+                          label="Coaseguro"
+                          value={
+                            gastosMedicos.coaseguro_porcentaje != null &&
+                            gastosMedicos.coaseguro_porcentaje !== ''
+                              ? `${gastosMedicos.coaseguro_porcentaje}%`
+                              : '—'
+                          }
+                        />
+                        <PolizaDetailField
+                          label="Tope de coaseguro"
+                          value={formatPolizaDetailMoney(gastosMedicos.tope_coaseguro, moneda)}
+                        />
+                        <PolizaDetailField
+                          label="Observaciones"
+                          value={gastosMedicos.observaciones || '—'}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {hasViaje && (
+                  <div className="polizas-detail-subblock">
+                    <p className="polizas-detail-subhead">Datos del viaje</p>
+                    <div className="polizas-detail-subcard">
+                      <div className="polizas-detail-grid">
+                        <PolizaDetailField label="Plan" value={viaje.nombre_plan || '—'} />
+                        <PolizaDetailField label="Origen" value={viaje.origen || '—'} />
+                        <PolizaDetailField label="Destino" value={viaje.destino || '—'} />
+                        <PolizaDetailField
+                          label="Inicio del viaje"
+                          value={formatPolizaDetailDate(viaje.fecha_inicio_viaje)}
+                        />
+                        <PolizaDetailField
+                          label="Fin del viaje"
+                          value={formatPolizaDetailDate(viaje.fecha_fin_viaje)}
+                        />
+                        <PolizaDetailField label="Observaciones" value={viaje.observaciones || '—'} />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {asegurados.length > 0 && (
+                  <div className="polizas-detail-subblock">
+                    <p className="polizas-detail-subhead">Asegurados ({asegurados.length})</p>
+                    {asegurados.map((aseg, idx) => (
+                      <div key={aseg.id || idx} className="polizas-detail-subcard">
+                        <div className="polizas-detail-grid">
+                          <PolizaDetailField label="Nombre" value={aseg.nombre || '—'} />
+                          <PolizaDetailField label="Parentesco" value={aseg.parentesco || '—'} />
+                          <PolizaDetailField
+                            label="Fecha de nacimiento"
+                            value={formatPolizaDetailDate(aseg.fecha_nacimiento)}
+                          />
+                          <PolizaDetailField label="Sexo" value={aseg.sexo || '—'} />
+                          <PolizaDetailField label="RFC" value={aseg.rfc || '—'} />
+                          <PolizaDetailField label="CURP" value={aseg.curp || '—'} />
+                          <PolizaDetailField
+                            label="Antigüedad"
+                            value={formatPolizaDetailDate(aseg.antiguedad)}
+                          />
+                          <PolizaDetailField
+                            label="Titular"
+                            value={
+                              aseg.titular == null ? '—' : Number(aseg.titular) ? 'Sí' : 'No'
+                            }
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {beneficiarios.length > 0 && (
+                  <div className="polizas-detail-subblock">
+                    <p className="polizas-detail-subhead">Beneficiarios ({beneficiarios.length})</p>
+                    {beneficiarios.map((ben, idx) => (
+                      <div key={ben.id || idx} className="polizas-detail-subcard">
+                        <div className="polizas-detail-grid">
+                          <PolizaDetailField label="Nombre" value={ben.nombre || '—'} />
+                          <PolizaDetailField label="Parentesco" value={ben.parentesco || '—'} />
+                          <PolizaDetailField
+                            label="Porcentaje"
+                            value={
+                              ben.porcentaje != null && ben.porcentaje !== ''
+                                ? `${ben.porcentaje}%`
+                                : '—'
+                            }
+                          />
+                          <PolizaDetailField
+                            label="Fecha de nacimiento"
+                            value={formatPolizaDetailDate(ben.fecha_nacimiento)}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {coberturas.length > 0 && (
+                  <div className="polizas-detail-subblock">
+                    <p className="polizas-detail-subhead">Coberturas ({coberturas.length})</p>
+                    {coberturas.map((cob, idx) => (
+                      <div key={cob.id || idx} className="polizas-detail-subcard">
+                        <div className="polizas-detail-grid">
+                          <PolizaDetailField label="Nombre" value={cob.nombre || '—'} />
+                          <PolizaDetailField label="Clave" value={cob.clave || '—'} />
+                          <PolizaDetailField
+                            label="Suma asegurada"
+                            value={
+                              cob.suma_asegurada_texto ||
+                              formatPolizaDetailMoney(cob.suma_asegurada, cob.moneda || moneda)
+                            }
+                          />
+                          <PolizaDetailField
+                            label="Deducible"
+                            value={
+                              cob.deducible_texto ||
+                              formatPolizaDetailMoney(cob.deducible, cob.moneda || moneda)
+                            }
+                          />
+                          <PolizaDetailField
+                            label="Coaseguro (%)"
+                            value={
+                              cob.coaseguro_porcentaje != null && cob.coaseguro_porcentaje !== ''
+                                ? `${cob.coaseguro_porcentaje}%`
+                                : '—'
+                            }
+                          />
+                          <PolizaDetailField
+                            label="Prima"
+                            value={formatPolizaDetailMoney(cob.prima, cob.moneda || moneda)}
+                          />
+                          <PolizaDetailField
+                            label="Observaciones"
+                            value={cob.observaciones || '—'}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {documentos.length > 0 && (
+                  <div className="polizas-detail-subblock">
+                    <p className="polizas-detail-subhead">
+                      Documentos registrados ({documentos.length})
+                    </p>
+                    <div className="polizas-detail-subcard">
+                      <div className="polizas-detail-grid">
+                        {documentos.map((doc, idx) => (
+                          <PolizaDetailField
+                            key={doc.id || idx}
+                            label={`Documento ${idx + 1}`}
+                            value={
+                              doc.nombre ||
+                              doc.titulo ||
+                              doc.archivo ||
+                              doc.ruta ||
+                              `Documento #${doc.id ?? idx + 1}`
+                            }
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+
+        <div className="polizas-detail-footer">
+          <span className="polizas-detail-footer__note">
+            Modal de consulta (solo lectura).
+          </span>
+          <button type="button" className="polizas-detail-btn-close" onClick={onClose}>
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+function PolizaDetailField({ label, value, strong = false }) {
+  return (
+    <div className="polizas-detail-item">
+      <span className="polizas-detail-item__label">{label}</span>
+      <span
+        className={`polizas-detail-item__value ${
+          strong ? 'polizas-detail-item__value--strong' : ''
+        }`}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
 
 export default SeguimientoPolizas;

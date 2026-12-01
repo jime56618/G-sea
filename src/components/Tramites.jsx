@@ -16,7 +16,6 @@ import {
   FiXCircle,
   FiChevronLeft,
   FiChevronRight,
-  FiFilter,
   FiDownload,
   FiUser,
   FiFileText,
@@ -73,6 +72,8 @@ const Tramites = () => {
   const [selectedItem, setSelectedItem] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [filterStatus, setFilterStatus] = useState('todos');
+  const [filterRamo, setFilterRamo] = useState('todos');
+  const [filterEtapa, setFilterEtapa] = useState('todos');
   const [itemsPerPage, setItemsPerPage] = useState(5);
 
   const [data, setData] = useState([]);
@@ -275,6 +276,33 @@ const Tramites = () => {
     }
   };
 
+  const { tramitesKpis, ramoOptions, etapaOptions } = useMemo(() => {
+    const ramoSet = new Set();
+    const etapaSet = new Set();
+    let verde = 0;
+    let amarillo = 0;
+    let rojo = 0;
+
+    for (const item of data) {
+      if (item.ramo && item.ramo !== '—') ramoSet.add(item.ramo);
+      if (item.etapa && item.etapa !== '—') etapaSet.add(item.etapa);
+      if (item.status === 'verde') verde += 1;
+      else if (item.status === 'amarillo') amarillo += 1;
+      else if (item.status === 'rojo') rojo += 1;
+    }
+
+    return {
+      ramoOptions: Array.from(ramoSet).sort((a, b) => a.localeCompare(b)),
+      etapaOptions: Array.from(etapaSet).sort((a, b) => a.localeCompare(b)),
+      tramitesKpis: {
+        total: data.length,
+        verde,
+        amarillo,
+        rojo,
+      },
+    };
+  }, [data]);
+
   const filteredData = useMemo(() => {
     let filtered = data.filter((item) => {
       const matchesSearch =
@@ -284,10 +312,38 @@ const Tramites = () => {
         item.ramo.toLowerCase().includes(searchTerm.toLowerCase()) ||
         item.etapa.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesStatus = filterStatus === 'todos' || item.status === filterStatus;
-      return matchesSearch && matchesStatus;
+      const matchesRamo = filterRamo === 'todos' || item.ramo === filterRamo;
+      const matchesEtapa = filterEtapa === 'todos' || item.etapa === filterEtapa;
+      return matchesSearch && matchesStatus && matchesRamo && matchesEtapa;
     });
     return filtered.sort((a, b) => new Date(b.ultimaModificacion || 0) - new Date(a.ultimaModificacion || 0));
-  }, [searchTerm, data, filterStatus]);
+  }, [searchTerm, data, filterStatus, filterRamo, filterEtapa]);
+
+  const hasActiveFilters = Boolean(
+    searchTerm.trim() ||
+      filterStatus !== 'todos' ||
+      filterRamo !== 'todos' ||
+      filterEtapa !== 'todos' ||
+      soloEnAtencion
+  );
+
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setFilterStatus('todos');
+    setFilterRamo('todos');
+    setFilterEtapa('todos');
+    setSoloEnAtencion(false);
+    setCurrentPage(1);
+  };
+
+  const handleKpiSelect = (status) => {
+    if (status === 'todos') {
+      handleClearFilters();
+      return;
+    }
+    setFilterStatus((prev) => (prev === status ? 'todos' : status));
+    setCurrentPage(1);
+  };
 
   const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
   const paginatedData = filteredData.slice(
@@ -301,7 +357,7 @@ const Tramites = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [itemsPerPage, searchTerm, filterStatus]);
+  }, [itemsPerPage, searchTerm, filterStatus, filterRamo, filterEtapa]);
 
   const exportController = useRecordExport('tramites', { q: searchTerm, semaforo: filterStatus, ...(soloEnAtencion ? { estado: 'en_atencion' } : {}) }, paginatedData.map(item => item.id), loading);
 
@@ -317,71 +373,126 @@ const Tramites = () => {
         <Navbar />
 
         <main className="tramites-main">
-          <div className="tramites-page-header">
-            <div>
-              <h1 className="tramites-page-title">Gestión de Trámites</h1>
-
+          <div className="crm-mod-header">
+            <div className="crm-mod-header-left">
+              <h1 className="crm-mod-title">Gestión de Trámites</h1>
+              <p className="crm-mod-subtitle">
+                Monitorea el avance, etapa operativa y semáforo de atención de cada trámite.
+              </p>
             </div>
 
-            <div className="tramites-status-indicators">
-              {['verde', 'amarillo', 'rojo'].map((status) => {
-                const count = data.filter((item) => item.status === status).length;
-                const config = getStatusConfig(status);
-                return (
-                  <div key={status} className="tramites-status-indicator-container">
-                    <div className="tramites-status-indicator">
-                      <div className={`tramites-indicator-dot ${config.color}`} />
-                      <span className="tramites-indicator-label">{status}</span>
-                      <span className="tramites-indicator-count">{count}</span>
-                    </div>
-                    <div className="tramites-status-tooltip">
-                      <div className={`tramites-tooltip-content ${status}`}>
-                        <div className="tramites-tooltip-header">
-                          <div className={`tramites-tooltip-dot ${config.color}`} />
-                          <span className="tramites-tooltip-title">
-                            {status === 'verde' && 'Normal'}
-                            {status === 'amarillo' && 'Precaución'}
-                            {status === 'rojo' && 'Urgente'}
-                          </span>
-                        </div>
-                        <p className="tramites-tooltip-text">{config.text}</p>
-                        <div className="tramites-tooltip-stats">
-                          <span className="tramites-tooltip-count">{count} trámites</span>
-                          <span className="tramites-tooltip-percentage">
-                            {data.length ? Math.round((count / data.length) * 100) : 0}%
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="crm-mod-actions">
+              <RecordExportTools controller={exportController} buttonClass="tramites-btn-export" />
+              <button type="button" className="tramites-btn-add" onClick={() => setIsAddModalOpen(true)}>
+                <FiPlus />
+                <span>Nuevo Trámite</span>
+              </button>
             </div>
           </div>
 
-          {listError && <p className="gsea-auth-error" style={{ margin: '0 1rem 1rem' }}>{listError}</p>}
-          {loading && <p style={{ margin: '0 1rem 1rem' }}>Cargando…</p>}
+          {listError && <p className="gsea-auth-error" style={{ margin: '0 0 1rem' }}>{listError}</p>}
+          {loading && <p style={{ margin: '0 0 1rem' }}>Cargando…</p>}
 
-          <div className="tramites-tools-bar">
-            <div className="tramites-search-wrapper">
-              <FiSearch className="tramites-search-icon" />
-              <input
-                type="text"
-                placeholder="Buscar por folio, agente o ramo..."
-                className="tramites-search-input"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+          <section className="crm-kpi-grid crm-kpi-grid--4" aria-label="Indicadores de trámites">
+            <button
+              type="button"
+              className={`crm-kpi-card ${!hasActiveFilters ? 'is-active' : ''}`}
+              onClick={() => handleKpiSelect('todos')}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Total de trámites</span>
+                <span className="crm-kpi-value">{tramitesKpis.total.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">Solicitudes registradas</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--blue">
+                <FiFileText size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${filterStatus === 'verde' ? 'is-active' : ''}`}
+              onClick={() => handleKpiSelect('verde')}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Normal (Verde)</span>
+                <span className="crm-kpi-value">{tramitesKpis.verde.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">
+                  {tramitesKpis.total ? `${Math.round((tramitesKpis.verde / tramitesKpis.total) * 100)}% del total` : 'Sin registros'}
+                </span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--green">
+                <FiCheckCircle size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${filterStatus === 'amarillo' ? 'is-active' : ''}`}
+              onClick={() => handleKpiSelect('amarillo')}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Precaución (Amarillo)</span>
+                <span className="crm-kpi-value">{tramitesKpis.amarillo.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">
+                  {tramitesKpis.total ? `${Math.round((tramitesKpis.amarillo / tramitesKpis.total) * 100)}% del total` : 'Sin registros'}
+                </span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--amber">
+                <FiClock size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${filterStatus === 'rojo' ? 'is-active' : ''}`}
+              onClick={() => handleKpiSelect('rojo')}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Urgente (Rojo)</span>
+                <span className="crm-kpi-value">{tramitesKpis.rojo.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">
+                  {tramitesKpis.total ? `${Math.round((tramitesKpis.rojo / tramitesKpis.total) * 100)}% del total` : 'Sin registros'}
+                </span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--red">
+                <FiXCircle size={20} />
+              </span>
+            </button>
+          </section>
+
+          <section className="crm-filters-card" aria-label="Buscador y filtros de trámites">
+            <div className="crm-filters-top">
+              <div className="crm-search-wrapper">
+                <FiSearch className="crm-search-icon" size={18} />
+                <input
+                  type="text"
+                  placeholder="Buscar por folio, agente, ramo o etapa..."
+                  className="crm-search-input"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+
+              <button
+                type="button"
+                className="crm-btn-clear"
+                onClick={handleClearFilters}
+                disabled={!hasActiveFilters}
+              >
+                <FiX size={16} />
+                Limpiar filtros
+              </button>
             </div>
 
-            <div className="tramites-tools-wrapper">
-              {soloEnAtencion && <button type="button" className="tramites-btn-export" onClick={() => setSoloEnAtencion(false)}>En atención · Ver todos</button>}
-              <div className="tramites-filter-group">
-                <FiFilter className="tramites-filter-icon" />
+            <div className="crm-filters-grid crm-filters-grid--cols-3">
+              <div className="crm-filter-field">
+                <label htmlFor="tramites-filter-semaforo">Semáforo</label>
                 <select
+                  id="tramites-filter-semaforo"
                   value={filterStatus}
                   onChange={(e) => setFilterStatus(e.target.value)}
-                  className="tramites-filter-select"
+                  className="crm-filter-control"
                 >
                   <option value="todos">Todos los estados</option>
                   <option value="verde">Verde</option>
@@ -390,14 +501,62 @@ const Tramites = () => {
                 </select>
               </div>
 
-              <RecordExportTools controller={exportController} buttonClass="tramites-btn-export" />
+              <div className="crm-filter-field">
+                <label htmlFor="tramites-filter-ramo">Ramo</label>
+                <select
+                  id="tramites-filter-ramo"
+                  value={filterRamo}
+                  onChange={(e) => setFilterRamo(e.target.value)}
+                  className="crm-filter-control"
+                >
+                  <option value="todos">Todos los ramos</option>
+                  {ramoOptions.map((ramo) => (
+                    <option key={ramo} value={ramo}>
+                      {ramo}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-              <button type="button" className="tramites-btn-add" onClick={() => setIsAddModalOpen(true)}>
-                <FiPlus />
-                <span>Nuevo Trámite</span>
-              </button>
+              <div className="crm-filter-field">
+                <label htmlFor="tramites-filter-etapa">Etapa</label>
+                <select
+                  id="tramites-filter-etapa"
+                  value={filterEtapa}
+                  onChange={(e) => setFilterEtapa(e.target.value)}
+                  className="crm-filter-control"
+                >
+                  <option value="todos">Todas las etapas</option>
+                  {etapaOptions.map((etapa) => (
+                    <option key={etapa} value={etapa}>
+                      {etapa}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
+
+            <div className="crm-filters-meta">
+              <span>
+                Mostrando <strong>{filteredData.length.toLocaleString('es-MX')}</strong> de{' '}
+                <strong>{data.length.toLocaleString('es-MX')}</strong> trámites
+              </span>
+              {soloEnAtencion && (
+                <div className="crm-quick-pills">
+                  <span className="crm-quick-pill">
+                    En atención · Ver todos
+                    <button
+                      type="button"
+                      aria-label="Quitar filtro en atención"
+                      onClick={() => setSoloEnAtencion(false)}
+                    >
+                      <FiX size={13} />
+                    </button>
+                  </span>
+                </div>
+              )}
+            </div>
+          </section>
 
           <div className="tramites-table-container">
             <div className="tramites-table-responsive">

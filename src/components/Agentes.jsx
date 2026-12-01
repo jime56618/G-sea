@@ -15,7 +15,7 @@ import {
   Search, UserPlus,
   ChevronLeft, ChevronRight, X, AlertTriangle, Mail,
   Phone, MapPin, Building, User, Users, CheckCircle2, XCircle,
-  Filter, Calendar, ArrowUpDown, ChevronDown
+  Filter, FilterX, ArrowUpDown
 } from 'lucide-react';
 
 import Sidebar from './Sidebar';
@@ -343,118 +343,164 @@ export default function SeccionAgentes() {
         <main className="agents-main">
           {apiError && <p className="agents-empty-subtext">{apiError}</p>}
           {loading && <p className="agents-empty-subtext">Cargando agentes...</p>}
-          <div className="agents-page-header">
-            <h1 className="agents-page-title">Agentes</h1>
-            <p className="agents-page-subtitle">Gestiona los permisos y perfiles de tu equipo.</p>
-          </div>
-
-          {/* Tarjetas de estadísticas */}
-          <div className="agents-stats-grid">
-            <StatCard 
-              label="Total de Agentes" 
-              value={stats.total} 
-              icon={<Users size={24}/>} 
-              color="agents-blue" 
-            />
-            <StatCard 
-              label="Agentes Activos" 
-              value={stats.activos} 
-              icon={<CheckCircle2 size={24}/>} 
-              color="agents-green" 
-            />
-            <StatCard 
-              label="Agentes Inactivos" 
-              value={stats.inactivos} 
-              icon={<XCircle size={24}/>} 
-              color="agents-red" 
-            />
-          </div>
-
-          {/* Barra de búsqueda y filtros */}
-          <div className="agents-filters-section">
-            <div className="agents-search-wrapper">
-              <Search className="agents-search-icon" size={20} />
-              <input 
-                type="text" 
-                value={globalFilter} 
-                onChange={e => setGlobalFilter(e.target.value)} 
-                placeholder="Buscar por nombre, empresa..." 
-                className="agents-search-input"
-              />
+          <div className="crm-mod-header">
+            <div className="crm-mod-header-left">
+              <h1 className="crm-mod-title">Agentes</h1>
+              <p className="crm-mod-subtitle">Gestiona los permisos, claves y perfiles de tu equipo.</p>
             </div>
-
-            <div className="agents-filters-wrapper">
-              {/* Filtro de ordenamiento */}
-              <div className="agents-filter-group">
-                <Calendar size={16} className="agents-filter-icon" />
-                <select 
-                  value={ordenamiento} 
-                  onChange={(e) => setOrdenamiento(e.target.value)}
-                  className="agents-filter-select"
-                >
-                  <option value="reciente">Más reciente</option>
-                  <option value="antiguo">Más antiguo</option>
-                  <option value="nombre">Por nombre</option>
-                </select>
-                <ChevronDown size={14} className="agents-select-chevron" />
-              </div>
-
-              {/* Filtro por estado */}
-              <div className="agents-filter-group">
-                <Filter size={16} className="agents-filter-icon" />
-                <select 
-                  value={filtroEstado} 
-                  onChange={(e) => setFiltroEstado(e.target.value)}
-                  className="agents-filter-select"
-                >
-                  <option value="todos">Todos los estados</option>
-                  <option value="activo">Activos</option>
-                  <option value="inactivo">Inactivos</option>
-                </select>
-                <ChevronDown size={14} className="agents-select-chevron" />
-              </div>
-
-              {/* Filtro por empresa */}
-              <div className="agents-filter-group">
-                <Building size={16} className="agents-filter-icon" />
-                <select 
-                  value={filtroEmpresa} 
-                  onChange={(e) => setFiltroEmpresa(e.target.value)}
-                  className="agents-filter-select"
-                >
-                  <option value="todos">Todas las aseguradoras</option>
-                  {empresas.filter(e => e !== 'todos').map(empresa => (
-                    <option key={empresa} value={empresa}>{empresa}</option>
-                  ))}
-                </select>
-                <ChevronDown size={14} className="agents-select-chevron" />
-              </div>
-              <button onClick={openAddModal} className="agents-add-button">
+            <div className="crm-mod-actions">
+              <RecordExportTools controller={exportController} buttonClass="agents-clear-filters" />
+              <button type="button" onClick={openAddModal} className="agents-add-button">
                 <UserPlus size={18} />
                 <span>Agregar</span>
               </button>
             </div>
           </div>
 
+          {/* Tarjetas de estadísticas */}
+          <section className="crm-kpi-grid crm-kpi-grid--3" aria-label="Indicadores de agentes">
+            <button
+              type="button"
+              className={`crm-kpi-card ${
+                filtroEstado === 'todos' && filtroEmpresa === 'todos' && ordenamiento === 'reciente' && globalFilter === ''
+                  ? 'is-active'
+                  : ''
+              }`}
+              onClick={() => {
+                setFiltroEstado('todos');
+                setFiltroEmpresa('todos');
+                setOrdenamiento('reciente');
+                setGlobalFilter('');
+              }}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Total de agentes</span>
+                <span className="crm-kpi-value">{stats.total.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">Total filtrado actual</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--blue">
+                <Users size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${filtroEstado === 'activo' ? 'is-active' : ''}`}
+              onClick={() => setFiltroEstado((prev) => (prev === 'activo' ? 'todos' : 'activo'))}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Agentes activos</span>
+                <span className="crm-kpi-value">{stats.activos.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">Operativos en promotoría</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--green">
+                <CheckCircle2 size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${filtroEstado === 'inactivo' ? 'is-active' : ''}`}
+              onClick={() => setFiltroEstado((prev) => (prev === 'inactivo' ? 'todos' : 'inactivo'))}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Agentes inactivos</span>
+                <span className="crm-kpi-value">{stats.inactivos.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">Deshabilitados o sin acceso</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--red">
+                <XCircle size={20} />
+              </span>
+            </button>
+          </section>
+
+          {/* Barra de búsqueda y filtros */}
+          <section className="crm-filters-card" aria-label="Buscador y filtros de agentes">
+            <div className="crm-filters-top">
+              <div className="crm-search-wrapper">
+                <Search className="crm-search-icon" size={18} />
+                <input
+                  type="text"
+                  value={globalFilter}
+                  onChange={e => setGlobalFilter(e.target.value)}
+                  placeholder="Buscar por nombre, correo, RFC o aseguradora..."
+                  className="crm-search-input"
+                />
+              </div>
+
+              <button
+                type="button"
+                className="crm-btn-clear"
+                disabled={!(filtroEstado !== 'todos' || filtroEmpresa !== 'todos' || ordenamiento !== 'reciente' || globalFilter !== '')}
+                onClick={() => {
+                  setFiltroEstado('todos');
+                  setFiltroEmpresa('todos');
+                  setOrdenamiento('reciente');
+                  setGlobalFilter('');
+                }}
+              >
+                <FilterX size={16} />
+                Limpiar filtros
+              </button>
+            </div>
+
+            <div className="crm-filters-grid crm-filters-grid--cols-3">
+              <div className="crm-filter-field">
+                <label htmlFor="agentes-filter-orden">Ordenar por</label>
+                <select
+                  id="agentes-filter-orden"
+                  value={ordenamiento}
+                  onChange={(e) => setOrdenamiento(e.target.value)}
+                  className="crm-filter-control"
+                >
+                  <option value="reciente">Más reciente</option>
+                  <option value="antiguo">Más antiguo</option>
+                  <option value="nombre">Por nombre</option>
+                </select>
+              </div>
+
+              <div className="crm-filter-field">
+                <label htmlFor="agentes-filter-estatus">Estatus</label>
+                <select
+                  id="agentes-filter-estatus"
+                  value={filtroEstado}
+                  onChange={(e) => setFiltroEstado(e.target.value)}
+                  className="crm-filter-control"
+                >
+                  <option value="todos">Todos los estados</option>
+                  <option value="activo">Activos</option>
+                  <option value="inactivo">Inactivos</option>
+                </select>
+              </div>
+
+              <div className="crm-filter-field">
+                <label htmlFor="agentes-filter-empresa">Aseguradora</label>
+                <select
+                  id="agentes-filter-empresa"
+                  value={filtroEmpresa}
+                  onChange={(e) => setFiltroEmpresa(e.target.value)}
+                  className="crm-filter-control"
+                >
+                  <option value="todos">Todas las aseguradoras</option>
+                  {empresas.filter(e => e !== 'todos').map(empresa => (
+                    <option key={empresa} value={empresa}>{empresa}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="crm-filters-meta">
+              <span>
+                Mostrando <strong>{datosFiltrados.length.toLocaleString('es-MX')}</strong> de{' '}
+                <strong>{data.length.toLocaleString('es-MX')}</strong> agentes
+              </span>
+            </div>
+          </section>
+
           {/* Tabla de agentes */}
           <div className="agents-table-container">
             <div className="agents-table-header">
               <h2 className="agents-table-title">Lista de Agentes</h2>
-              <RecordExportTools controller={exportController} buttonClass="agents-clear-filters" />
-              {(filtroEstado !== 'todos' || filtroEmpresa !== 'todos' || ordenamiento !== 'reciente' || globalFilter !== '') && (
-                <button 
-                  className="agents-clear-filters"
-                  onClick={() => {
-                    setFiltroEstado('todos');
-                    setFiltroEmpresa('todos');
-                    setOrdenamiento('reciente');
-                    setGlobalFilter('');
-                  }}
-                >
-                  <X size={14} />
-                  Limpiar filtros
-                </button>
-              )}
             </div>
             <div className="agents-table-responsive">
               <table className="agents-table">
@@ -805,29 +851,6 @@ export default function SeccionAgentes() {
         )}
       </AnimatePresence>
     </div>
-  );
-}
-
-function StatCard({ label, value, icon, color }) {
-  return (
-    <motion.div 
-      whileHover={{ y: -4, transition: { duration: 0.2 } }}
-      className="agents-stat-card"
-    >
-      <div className="agents-stat-content">
-        <div>
-          <p className="agents-stat-label">{label}</p>
-          <p className="agents-stat-value">{value}</p>
-        </div>
-        <div className={`agents-stat-icon ${color}`}>
-          {icon}
-        </div>
-      </div>
-      <div className="agents-stat-trend">
-        <span className="agents-trend-indicator"></span>
-        <span className="agents-trend-text">Total registrado</span>
-      </div>
-    </motion.div>
   );
 }
 

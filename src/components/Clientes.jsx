@@ -15,7 +15,9 @@ import {
   FiPhone,
   FiChevronLeft,
   FiChevronRight,
-  FiBriefcase,
+  FiUsers,
+  FiCheckCircle,
+  FiAlertCircle,
 } from 'react-icons/fi';
 import './css/Clientes.css';
 import { readModuleCache, writeModuleCache } from '../utils/moduleCache';
@@ -54,6 +56,7 @@ export default function Clientes() {
   const [loading, setLoading] = useState(!cached);
   const [listError, setListError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [polizasFilter, setPolizasFilter] = useState('todos');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const location = useLocation();
@@ -103,9 +106,30 @@ export default function Clientes() {
   const openModal = (type, data = null) => setModalState({ type, data });
   const closeModal = () => setModalState({ type: null, data: null });
 
+  const clientesKpis = useMemo(() => {
+    let conPolizas = 0;
+    let sinPolizas = 0;
+    let totalPolizas = 0;
+    for (const c of clients) {
+      const count = Number(c.polizas_count) || 0;
+      totalPolizas += count;
+      if (count > 0) conPolizas += 1;
+      else sinPolizas += 1;
+    }
+    return {
+      total: clients.length,
+      conPolizas,
+      sinPolizas,
+      totalPolizas,
+    };
+  }, [clients]);
+
   const filteredClients = useMemo(() => {
     const t = searchTerm.toLowerCase();
     return clients.filter((c) => {
+      const count = Number(c.polizas_count) || 0;
+      if (polizasFilter === 'con_polizas' && count <= 0) return false;
+      if (polizasFilter === 'sin_polizas' && count > 0) return false;
       if (!t) return true;
       return (
         c.nombre.toLowerCase().includes(t) ||
@@ -114,7 +138,15 @@ export default function Clientes() {
         (c.telefono && c.telefono.includes(t))
       );
     });
-  }, [clients, searchTerm]);
+  }, [clients, searchTerm, polizasFilter]);
+
+  const hasActiveFilters = Boolean(searchTerm.trim() || polizasFilter !== 'todos');
+
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setPolizasFilter('todos');
+    setCurrentPage(1);
+  };
 
   const totalPages = Math.max(1, Math.ceil(filteredClients.length / itemsPerPage));
   useEffect(() => {
@@ -142,22 +174,24 @@ export default function Clientes() {
       >
         <Navbar />
         <main className="clientes-main">
-          <div className="clientes-page-header">
-            <div>
-              <h1 className="clientes-page-title">Cartera de Clientes</h1>
-              
+          <div className="crm-mod-header">
+            <div className="crm-mod-header-left">
+              <h1 className="crm-mod-title">Cartera de Clientes</h1>
+              <p className="crm-mod-subtitle">
+                Consulta contratantes registrados, datos de contacto y pólizas asociadas.
+              </p>
             </div>
-            <div className="clientes-header-actions">
+            <div className="crm-mod-actions">
               <RecordExportTools controller={exportController} buttonClass="clientes-btn-documento" />
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className="clientes-btn-agregar"
-              onClick={() => openModal('agregar')}
-            >
-              <FiPlus /> <span>Nuevo Cliente</span>
-            </motion.button>
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className="clientes-btn-agregar"
+                onClick={() => openModal('agregar')}
+              >
+                <FiPlus /> <span>Nuevo Cliente</span>
+              </motion.button>
             </div>
           </div>
 
@@ -166,22 +200,114 @@ export default function Clientes() {
               {listError}
             </p>
           )}
-          {loading && <p>Cargando…</p>}
+          {loading && <p style={{ margin: '0 0 1rem' }}>Cargando…</p>}
 
-          <div className="clientes-filters-section">
-            <div className="clientes-search-wrapper">
-              <FiSearch className="clientes-search-icon" />
-              <input
-                type="text"
-                placeholder="Buscar por nombre, RFC, email o teléfono..."
-                className="clientes-search-input"
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setCurrentPage(1);
-                }}
-              />
+          <section className="crm-kpi-grid crm-kpi-grid--3" aria-label="Indicadores de clientes">
+            <button
+              type="button"
+              className={`crm-kpi-card ${!hasActiveFilters ? 'is-active' : ''}`}
+              onClick={handleClearFilters}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Total de clientes</span>
+                <span className="crm-kpi-value">{clientesKpis.total.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">{clientesKpis.totalPolizas.toLocaleString('es-MX')} pólizas asociadas</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--blue">
+                <FiUsers size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${polizasFilter === 'con_polizas' ? 'is-active' : ''}`}
+              onClick={() => {
+                setPolizasFilter((prev) => (prev === 'con_polizas' ? 'todos' : 'con_polizas'));
+                setCurrentPage(1);
+              }}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Con pólizas</span>
+                <span className="crm-kpi-value">{clientesKpis.conPolizas.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">Con al menos 1 póliza</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--green">
+                <FiCheckCircle size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${polizasFilter === 'sin_polizas' ? 'is-active' : ''}`}
+              onClick={() => {
+                setPolizasFilter((prev) => (prev === 'sin_polizas' ? 'todos' : 'sin_polizas'));
+                setCurrentPage(1);
+              }}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Sin pólizas</span>
+                <span className="crm-kpi-value">{clientesKpis.sinPolizas.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">Pendientes de emisión</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--amber">
+                <FiAlertCircle size={20} />
+              </span>
+            </button>
+          </section>
+
+          <section className="crm-filters-card" aria-label="Buscador y filtros de clientes">
+            <div className="crm-filters-top">
+              <div className="crm-search-wrapper">
+                <FiSearch className="crm-search-icon" size={18} />
+                <input
+                  type="text"
+                  placeholder="Buscar por nombre, RFC, email o teléfono..."
+                  className="crm-search-input"
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+              </div>
+
+              <button
+                type="button"
+                className="crm-btn-clear"
+                onClick={handleClearFilters}
+                disabled={!hasActiveFilters}
+              >
+                <FiX size={16} />
+                Limpiar filtros
+              </button>
             </div>
-          </div>
+
+            <div className="crm-filters-grid crm-filters-grid--cols-2">
+              <div className="crm-filter-field">
+                <label htmlFor="clientes-filter-polizas">Pólizas asociadas</label>
+                <select
+                  id="clientes-filter-polizas"
+                  className="crm-filter-control"
+                  value={polizasFilter}
+                  onChange={(e) => {
+                    setPolizasFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                >
+                  <option value="todos">Todos los clientes</option>
+                  <option value="con_polizas">Con pólizas</option>
+                  <option value="sin_polizas">Sin pólizas</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="crm-filters-meta">
+              <span>
+                Mostrando <strong>{filteredClients.length.toLocaleString('es-MX')}</strong> de{' '}
+                <strong>{clients.length.toLocaleString('es-MX')}</strong> clientes
+              </span>
+            </div>
+          </section>
           <div className="clientes-table-container">
             <div className="clientes-table-responsive">
               <table className="clientes-table">

@@ -457,29 +457,51 @@ const CapacitacionPage = () => {
         <Navbar title="Capacitación" />
 
         <main className="capacitacion-content">
-          <div className="capacitacion-header">
-            <div>
-              <h1 className="capacitacion-title">Cursos Disponibles</h1>
-              <p className="capacitacion-subtitle">Especialización para Agentes G-SEA</p>
-            </div>
-
-            <div className="capacitacion-header-stats">
-              <div className="capacitacion-header-stat">
-                <Award size={20} />
-                <div>
-                  <span className="capacitacion-stat-value">{COURSES_DATA.length}</span>
-                  <span className="capacitacion-stat-label">Cursos</span>
-                </div>
-              </div>
-              <div className="capacitacion-header-stat">
-                <Zap size={20} />
-                <div>
-                  <span className="capacitacion-stat-value">85%</span>
-                  <span className="capacitacion-stat-label">Completado</span>
-                </div>
-              </div>
+          <div className="crm-mod-header">
+            <div className="crm-mod-header-left">
+              <h1 className="crm-mod-title">Cursos Disponibles</h1>
+              <p className="crm-mod-subtitle">Especialización para Agentes G-SEA</p>
             </div>
           </div>
+
+          <section className="crm-kpi-grid crm-kpi-grid--3" aria-label="Resumen de capacitación">
+            <div className="crm-kpi-card crm-kpi-card--static">
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Cursos disponibles</span>
+                <span className="crm-kpi-value">{COURSES_DATA.length}</span>
+                <span className="crm-kpi-hint">Rutas de especialización</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--blue">
+                <Award size={20} />
+              </span>
+            </div>
+
+            <div className="crm-kpi-card crm-kpi-card--static">
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Progreso promedio</span>
+                <span className="crm-kpi-value">
+                  {Math.round(COURSES_DATA.reduce((sum, c) => sum + c.progress, 0) / COURSES_DATA.length)}%
+                </span>
+                <span className="crm-kpi-hint">Avance acumulado</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--green">
+                <Zap size={20} />
+              </span>
+            </div>
+
+            <div className="crm-kpi-card crm-kpi-card--static">
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Módulos completados</span>
+                <span className="crm-kpi-value">
+                  {COURSES_DATA.reduce((sum, c) => sum + c.completed, 0)} / {COURSES_DATA.reduce((sum, c) => sum + c.modules, 0)}
+                </span>
+                <span className="crm-kpi-hint">Unidades acreditadas</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--indigo">
+                <BookOpen size={20} />
+              </span>
+            </div>
+          </section>
 
           <div className="capacitacion-courses-grid">
             {COURSES_DATA.map((curso, index) => (

@@ -7,8 +7,8 @@ import Sidebar from './Sidebar';
 import Navbar from './Navbar';
 import TableRowActions from './TableRowActions';
 import {
-  FiSearch, FiPlus,
-  FiDownload, FiFilter, FiChevronLeft, FiChevronRight, FiX,
+  FiSearch, FiPlus, FiCheckCircle, FiClock, FiAlertCircle,
+  FiDownload, FiChevronLeft, FiChevronRight, FiX,
   FiAlertTriangle, FiFileText, FiUser, FiDollarSign, FiCalendar
 } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -70,7 +70,10 @@ const SeguimientoCobranza = () => {
   const [loadError, setLoadError] = useState('');
 
   const [searchTerm, setSearchTerm] = useState(() => dashboardSelection?.cliente || '');
-  const [statusFilter, setStatusFilter] = useState(() => location.state?.alertFilter === 'vencida' ? 'vencida' : 'todos');
+  const [statusFilter, setStatusFilter] = useState(() => location.state?.alertFilter === 'vencida' ? 'vencido' : 'todos');
+  const [filterAgente, setFilterAgente] = useState('todos');
+  const [filterFechaDesde, setFilterFechaDesde] = useState('');
+  const [filterFechaHasta, setFilterFechaHasta] = useState('');
   const [focusedCuotaId, setFocusedCuotaId] = useState(() => dashboardSelection?.cuotaId ?? null);
   const [focusedPolizaId, setFocusedPolizaId] = useState(() => dashboardSelection?.polizaId ?? null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -104,18 +107,102 @@ const SeguimientoCobranza = () => {
     loadRegistros();
   }, [loadRegistros]);
 
+  const { cobranzaKpis, agenteOptions } = useMemo(() => {
+    const agentesSet = new Set();
+    let totalMonto = 0;
+    let pagadas = 0;
+    let pagadasMonto = 0;
+    let pendientes = 0;
+    let pendientesMonto = 0;
+    let vencidas = 0;
+    let vencidasMonto = 0;
+
+    for (const reg of registros) {
+      if (reg.agente && reg.agente !== '—') agentesSet.add(reg.agente);
+      const monto = Number.isFinite(reg.monto) ? reg.monto : 0;
+      totalMonto += monto;
+      const est = String(reg.estatus || '').toLowerCase();
+      if (est === 'pagado') {
+        pagadas += 1;
+        pagadasMonto += monto;
+      } else if (est === 'pendiente') {
+        pendientes += 1;
+        pendientesMonto += monto;
+      } else if (est === 'vencido' || est === 'vencida') {
+        vencidas += 1;
+        vencidasMonto += monto;
+      }
+    }
+
+    return {
+      agenteOptions: Array.from(agentesSet).sort((a, b) => a.localeCompare(b)),
+      cobranzaKpis: {
+        total: registros.length,
+        totalMonto,
+        pagadas,
+        pagadasMonto,
+        pendientes,
+        pendientesMonto,
+        vencidas,
+        vencidasMonto,
+      },
+    };
+  }, [registros]);
+
+  const formatMoney = (value) =>
+    new Intl.NumberFormat('es-MX', {
+      style: 'currency',
+      currency: 'MXN',
+      maximumFractionDigits: 2,
+    }).format(Number(value) || 0);
+
   const filteredRegistros = useMemo(() => {
     const q = searchTerm.toLowerCase();
-    return registros.filter(
-      (reg) =>
-        (statusFilter === 'todos' || reg.estatus === statusFilter) &&
-        (
-          (reg.cliente || '').toLowerCase().includes(q) ||
-          (reg.poliza || '').toLowerCase().includes(q) ||
-          (reg.agente || '').toLowerCase().includes(q)
-        )
-    );
-  }, [registros, searchTerm, statusFilter]);
+    return registros.filter((reg) => {
+      const est = String(reg.estatus || '').toLowerCase();
+      const matchesStatus =
+        statusFilter === 'todos' ||
+        (statusFilter === 'vencido' || statusFilter === 'vencida'
+          ? est === 'vencido' || est === 'vencida'
+          : est === statusFilter);
+      if (!matchesStatus) return false;
+      if (filterAgente !== 'todos' && reg.agente !== filterAgente) return false;
+      if (filterFechaDesde && (!reg.fecha_prog || reg.fecha_prog < filterFechaDesde)) return false;
+      if (filterFechaHasta && (!reg.fecha_prog || reg.fecha_prog > filterFechaHasta)) return false;
+      return (
+        !q ||
+        (reg.cliente || '').toLowerCase().includes(q) ||
+        (reg.poliza || '').toLowerCase().includes(q) ||
+        (reg.agente || '').toLowerCase().includes(q)
+      );
+    });
+  }, [registros, searchTerm, statusFilter, filterAgente, filterFechaDesde, filterFechaHasta]);
+
+  const hasActiveFilters = Boolean(
+    searchTerm.trim() ||
+      statusFilter !== 'todos' ||
+      filterAgente !== 'todos' ||
+      filterFechaDesde ||
+      filterFechaHasta
+  );
+
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setStatusFilter('todos');
+    setFilterAgente('todos');
+    setFilterFechaDesde('');
+    setFilterFechaHasta('');
+    setCurrentPage(1);
+  };
+
+  const handleKpiSelect = (nextStatus) => {
+    if (nextStatus === 'todos') {
+      handleClearFilters();
+      return;
+    }
+    setStatusFilter((prev) => (prev === nextStatus ? 'todos' : nextStatus));
+    setCurrentPage(1);
+  };
 
   useEffect(() => {
     if (location.state?.alertFilter !== 'vencida') return;
@@ -237,18 +324,19 @@ const SeguimientoCobranza = () => {
         <Navbar />
 
         <main className="cobranza-main">
-          <div className="cobranza-header">
-            <div>
-              <h1 className="cobranza-title">Seguimiento de Cobranza</h1>
-              <p className="cobranza-subtitle">
+          <div className="crm-mod-header">
+            <div className="crm-mod-header-left">
+              <h1 className="crm-mod-title">Seguimiento de Cobranza</h1>
+              <p className="crm-mod-subtitle">
+                Controla cuotas programadas, pagos recibidos y saldos pendientes o vencidos.
               </p>
               {loadError && (
-                <p style={{ color: '#b91c1c', marginTop: 8 }}>{loadError}</p>
+                <p style={{ color: '#b91c1c', marginTop: 4 }}>{loadError}</p>
               )}
             </div>
-            <div className="cobranza-header-actions">
+            <div className="crm-mod-actions">
               <RecordExportTools controller={exportController} buttonClass="cobranza-btn-export" />
-              <motion.button 
+              <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={handleOpenAdd}
@@ -259,26 +347,170 @@ const SeguimientoCobranza = () => {
             </div>
           </div>
 
-          <div className="cobranza-search-section">
-            <div className="cobranza-search-wrapper">
-              <FiSearch className="cobranza-search-icon" />
-              <input 
-                type="text" 
-                placeholder="Buscar por póliza, cliente o agente..." 
-                className="cobranza-search-input"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-            <motion.button 
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className="cobranza-btn-filter"
-              onClick={() => setStatusFilter('todos')}
+          <section className="crm-kpi-grid crm-kpi-grid--4" aria-label="Indicadores de cobranza">
+            <button
+              type="button"
+              className={`crm-kpi-card ${!hasActiveFilters ? 'is-active' : ''}`}
+              onClick={() => handleKpiSelect('todos')}
             >
-              <FiFilter size={16} /> {statusFilter === 'todos' ? 'Filtros' : 'Limpiar filtro'}
-            </motion.button>
-          </div>
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Total de cuotas</span>
+                <span className="crm-kpi-value">{cobranzaKpis.total.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">{formatMoney(cobranzaKpis.totalMonto)}</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--blue">
+                <FiDollarSign size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${statusFilter === 'pagado' ? 'is-active' : ''}`}
+              onClick={() => handleKpiSelect('pagado')}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Pagadas</span>
+                <span className="crm-kpi-value">{cobranzaKpis.pagadas.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">{formatMoney(cobranzaKpis.pagadasMonto)}</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--green">
+                <FiCheckCircle size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${statusFilter === 'pendiente' ? 'is-active' : ''}`}
+              onClick={() => handleKpiSelect('pendiente')}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Pendientes</span>
+                <span className="crm-kpi-value">{cobranzaKpis.pendientes.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">{formatMoney(cobranzaKpis.pendientesMonto)}</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--amber">
+                <FiClock size={20} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`crm-kpi-card ${statusFilter === 'vencido' || statusFilter === 'vencida' ? 'is-active' : ''}`}
+              onClick={() => handleKpiSelect('vencido')}
+            >
+              <div className="crm-kpi-body">
+                <span className="crm-kpi-label">Vencidas</span>
+                <span className="crm-kpi-value">{cobranzaKpis.vencidas.toLocaleString('es-MX')}</span>
+                <span className="crm-kpi-hint">{formatMoney(cobranzaKpis.vencidasMonto)}</span>
+              </div>
+              <span className="crm-kpi-icon crm-kpi-icon--red">
+                <FiAlertCircle size={20} />
+              </span>
+            </button>
+          </section>
+
+          <section className="crm-filters-card" aria-label="Buscador y filtros de cobranza">
+            <div className="crm-filters-top">
+              <div className="crm-search-wrapper">
+                <FiSearch className="crm-search-icon" size={18} />
+                <input
+                  type="text"
+                  placeholder="Buscar por póliza, cliente o agente..."
+                  className="crm-search-input"
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+              </div>
+              <button
+                type="button"
+                className="crm-btn-clear"
+                onClick={handleClearFilters}
+                disabled={!hasActiveFilters}
+              >
+                <FiX size={16} />
+                Limpiar filtros
+              </button>
+            </div>
+
+            <div className="crm-filters-grid crm-filters-grid--cols-4">
+              <div className="crm-filter-field">
+                <label htmlFor="cobranza-filter-estatus">Estatus</label>
+                <select
+                  id="cobranza-filter-estatus"
+                  className="crm-filter-control"
+                  value={statusFilter === 'vencida' ? 'vencido' : statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                >
+                  <option value="todos">Todos los estatus</option>
+                  <option value="pendiente">Pendiente</option>
+                  <option value="pagado">Pagado</option>
+                  <option value="vencido">Vencido</option>
+                  <option value="cancelado">Cancelado</option>
+                </select>
+              </div>
+
+              <div className="crm-filter-field">
+                <label htmlFor="cobranza-filter-agente">Agente</label>
+                <select
+                  id="cobranza-filter-agente"
+                  className="crm-filter-control"
+                  value={filterAgente}
+                  onChange={(e) => {
+                    setFilterAgente(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                >
+                  <option value="todos">Todos los agentes</option>
+                  {agenteOptions.map((agente) => (
+                    <option key={agente} value={agente}>
+                      {agente}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="crm-filter-field">
+                <label htmlFor="cobranza-filter-desde">Fecha prog. desde</label>
+                <input
+                  id="cobranza-filter-desde"
+                  type="date"
+                  className="crm-filter-control"
+                  value={filterFechaDesde}
+                  onChange={(e) => {
+                    setFilterFechaDesde(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+              </div>
+
+              <div className="crm-filter-field">
+                <label htmlFor="cobranza-filter-hasta">Fecha prog. hasta</label>
+                <input
+                  id="cobranza-filter-hasta"
+                  type="date"
+                  className="crm-filter-control"
+                  value={filterFechaHasta}
+                  onChange={(e) => {
+                    setFilterFechaHasta(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="crm-filters-meta">
+              <span>
+                Mostrando <strong>{filteredRegistros.length.toLocaleString('es-MX')}</strong> de{' '}
+                <strong>{registros.length.toLocaleString('es-MX')}</strong> cuotas
+              </span>
+            </div>
+          </section>
 
           {/* Tabla */}
           <div className="cobranza-table-container">
